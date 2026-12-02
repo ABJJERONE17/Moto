@@ -93,7 +93,7 @@ Add `?cls=Moto2` (or `Moto3`) to any MotoGP page for the other classes. All page
 
 How it fits together:
 
-- **Vercel** serves the site from `api/index.py` (the FastAPI app) and reads
+- **Vercel** serves the site from `index.py` (the FastAPI app, via Vercel's built-in FastAPI support) and reads
   `backend/data/deploy.db`, a read-only snapshot committed to the repo. Vercel's file system
   is read-only, so the site never writes; it installs only the root `requirements.txt`
   (FastAPI, Jinja2, SQLAlchemy). No environment variables are needed.
@@ -130,8 +130,7 @@ backend/
     seed_demo.py   lap-by-lap race simulator -> demo season (only for series without real data)
     export_db.py   paddock.db -> deploy.db snapshot for the live site
   data/            paddock.db (working copy, git-ignored), deploy.db (committed snapshot)
-api/index.py       Vercel entry point
-vercel.json        routes every path to the FastAPI app
+index.py           Vercel entry point (Vercel routes every request to it)
 .github/workflows/ scheduled data refresh
 ```
 
