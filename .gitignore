@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+# working database (local + CI); only the exported snapshot deploy.db is committed
+backend/data/paddock.db
+backend/data/paddock.db-*
+backend/data/*.tmp
+backend/data/fastf1_cache/
+.env
+.vercel/

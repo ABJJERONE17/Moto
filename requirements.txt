@@ -1,0 +1,6 @@
+# Runtime dependencies for the deployed site (Vercel). The site only reads the database.
+# Local development and the data fetch scripts use backend/requirements.txt instead.
+fastapi>=0.115
+jinja2>=3.1
+sqlalchemy>=2.0
+tzdata

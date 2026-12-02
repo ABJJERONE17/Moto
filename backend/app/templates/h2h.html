@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}{% if h %}{{ h.a.last_name }} vs {{ h.b.last_name }}{% else %}Head-to-Head{% endif %} · {{ S.name }}{% endblock %}
+{% macro res(x, tag) %}{% set pos = x.get(tag) %}{% set st = x.get(tag ~ '_status') %}{% if pos %}P{{ pos }}{% elif st %}{{ st }}{% else %}—{% endif %}{% endmacro %}
+{% macro side(c, key) %}
+  <div class="h2h-side side-{{ key }}" style="--team: {{ c.team.color if c.team else 'var(--text-3)' }}">
+    {% if c.headshot_url %}<img class="h2h-photo" src="{{ c.headshot_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+    <div class="h2h-id">
+      <span class="h2h-key" aria-hidden="true"></span>
+      <div class="h2h-num num">{{ c.number or '' }}</div>
+      <div class="h2h-name"><span>{{ c.first_name }}</span><strong>{{ c.last_name|upper }}</strong></div>
+      <div class="h2h-team"><i class="stripe"></i>{{ c.team.short_name if c.team }}{% if c.country_code %} <span class="flag" data-cc="{{ c.country_code }}"></span>{% endif %}</div>
+    </div>
+  </div>
+{% endmacro %}
+{% block content %}
+{% set qcls = '' if S.category == S.categories[0] else S.category %}
+<main class="page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">{{ S.name }}{% if S.categories|length > 1 and S.category != S.name %} · {{ S.category }}{% endif %}{% if h %} · {{ h.season }} season{% endif %}</div>
+      <h1 class="page-title">Head-to-Head</h1>
+    </div>
+    {% if roster %}
+    <form class="h2h-form" method="get" action="/{{ S.slug }}/h2h">
+      {% if qcls %}<input type="hidden" name="cls" value="{{ qcls }}">{% endif %}
+      {% for key in ('a', 'b') %}
+      {% set cur = h[key].slug if h else '' %}
+      <label class="sel sel-{{ key }}"><span class="sr-only">{{ S.competitor_label }} {{ key|upper }}</span>
+        <select name="{{ key }}" data-autosubmit>
+          {% for c in roster %}<option value="{{ c.slug }}" {% if c.slug == cur %}selected{% endif %}>{{ c.championship_position or '–' }}. {{ c.first_name }} {{ c.last_name }} · {{ c.team.short_name }}</option>{% endfor %}
+        </select></label>
+      {% if key == 'a' %}<a class="icon-btn swap" title="Swap" aria-label="Swap"
+         href="/{{ S.slug }}/h2h?{{ 'cls=' ~ qcls ~ '&' if qcls }}a={{ h.b.slug if h else '' }}&b={{ h.a.slug if h else '' }}"><i data-lucide="arrow-left-right"></i></a>{% endif %}
+      {% endfor %}
+      <noscript><button class="btn btn-accent">Compare</button></noscript>
+    </form>
+    {% endif %}
+  </header>
+
+  {% if error %}<section class="card"><p class="muted">{{ error }}</p></section>{% endif %}
+  {% if not roster %}<section class="card"><p class="muted">No {{ S.competitor_label|lower }}s with results in this class yet.</p></section>{% endif %}
+
+  {% if h %}
+  <div class="bento bento-page">
+    <section class="card span-12 h2h-hero" aria-label="Comparison">
+      {{ side(h.a, 'a') }}
+      <div class="h2h-mid">
+        <span class="vs">VS</span>
+        {% if h.teammates %}<span class="pill pill-accent">Team-mates</span>{% endif %}
+        {% set ra = (h.summary|selectattr('key', 'eq', 'race_duels')|first) %}
+        {% if ra %}<div class="h2h-score num"><b class="ka">{{ ra.a }}</b><span>–</span><b class="kb">{{ ra.b }}</b></div><div class="muted small">race head-to-head</div>{% endif %}
+      </div>
+      {{ side(h.b, 'b') }}
+    </section>
+
+    <section class="card span-6" aria-labelledby="sum-h">
+      <div class="card-head"><h2 id="sum-h"><i data-lucide="scale"></i>Season summary</h2>
+        <span class="chart-legend"><span><i style="background:var(--series-1)"></i>{{ h.a.last_name }}</span><span><i style="background:var(--series-2)"></i>{{ h.b.last_name }}</span></span></div>
+      <ol class="duel-list">
+        {% for m in h.summary %}
+        {% set a = m.a if m.a is not none else None %}{% set b = m.b if m.b is not none else None %}
+        {% set top = [a or 0, b or 0]|max or 1 %}
+        <li class="duel {% if m.better %}better-{{ m.better }}{% endif %}">
+          <span class="dv dv-a num">{{ '—' if a is none else (a|pts if m.key == 'points' else a) }}</span>
+          <span class="dbar dbar-a">{% if not m.lower_is_better and a is not none %}<i style="width:{{ (100 * a / top)|round(1) }}%"></i>{% endif %}</span>
+          <span class="dl">{{ m.label }}{% if m.lower_is_better %} <small class="muted">(lower is better)</small>{% endif %}</span>
+          <span class="dbar dbar-b">{% if not m.lower_is_better and b is not none %}<i style="width:{{ (100 * b / top)|round(1) }}%"></i>{% endif %}</span>
+          <span class="dv dv-b num">{{ '—' if b is none else (b|pts if m.key == 'points' else b) }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+
+    <section class="card span-6" aria-labelledby="pp-h">
+      <div class="card-head"><h2 id="pp-h"><i data-lucide="trending-up"></i>Points race</h2></div>
+      <div class="chart chart-tall" id="h2h-chart"></div>
+    </section>
+
+    <section class="card span-12" aria-labelledby="rr-h">
+      <div class="card-head"><h2 id="rr-h"><i data-lucide="list"></i>Round by round</h2>
+        <span class="muted small">Shaded = finished ahead · duels count only when both started</span></div>
+      {% set has_sprint = h.rounds|selectattr('sprint_ahead')|list|length > 0 %}
+      <div class="table-wrap">
+        <table class="standings h2h-table">
+          <thead>
+            <tr><th rowspan="2">Round</th>
+              <th colspan="2" class="grp">Qualifying</th>{% if has_sprint %}<th colspan="2" class="grp hide-sm">Sprint</th>{% endif %}
+              <th colspan="2" class="grp">Race</th><th colspan="2" class="grp hide-sm">Points</th></tr>
+            <tr>{% for _ in range(4 if has_sprint else 3) %}<th class="num ka-h">{{ h.a.code or h.a.last_name[:3]|upper }}</th><th class="num kb-h">{{ h.b.code or h.b.last_name[:3]|upper }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody>
+          {% for r in h.rounds %}
+            {% set A = r.get('a', {}) %}{% set B = r.get('b', {}) %}
+            <tr>
+              <td><a href="/{{ S.slug }}/race/{{ r.event_id }}{{ '?cls=' ~ qcls if qcls }}" class="rr-name"><span class="num muted">R{{ r.round }}</span> {{ r.name }}</a></td>
+              {% for tag in (['quali', 'sprint', 'race'] if has_sprint else ['quali', 'race']) %}
+              {% set w = r[tag ~ '_ahead'] %}
+              <td class="num {% if w == 'a' %}won-a{% endif %} {% if tag == 'sprint' %}hide-sm{% endif %}">{{ res(A, tag) }}</td>
+              <td class="num {% if w == 'b' %}won-b{% endif %} {% if tag == 'sprint' %}hide-sm{% endif %}">{{ res(B, tag) }}</td>
+              {% endfor %}
+              <td class="num hide-sm">{{ A.points|pts if A.points else '·' }}</td>
+              <td class="num hide-sm">{{ B.points|pts if B.points else '·' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if h.coverage.rounds_loaded < h.coverage.rounds_completed %}
+      <p class="muted small">Race-by-race results are loaded for {{ h.coverage.rounds_loaded }} of {{ h.coverage.rounds_completed }} completed rounds; season totals (points, wins, podiums, poles) come from the official standings and cover every round.{% if S.slug == 'f1' %} Run <code>python -m scripts.fetch_f1 --all</code> to load the rest.{% endif %}</p>
+      {% endif %}
+    </section>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/h2h.js"></script>{% endblock %}

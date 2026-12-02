@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.event.name }} {{ ev.season }} · {{ S.name }}{% endblock %}
+{% macro v(x, suffix='', f='%.0f') %}{% if x is not none %}{{ f|format(x) }}{{ suffix|safe }}{% else %}—{% endif %}{% endmacro %}
+{% macro who(c, link=true) %}
+  <div class="drv" style="--team: {{ c.team.color if c.team else 'var(--text-3)' }}"><span class="stripe"></span>
+    <span class="drv-num num">{{ c.number or '' }}</span>
+    <span><strong>{{ c.first_name }} {{ c.last_name|upper }}</strong><span class="muted small drv-team">{{ c.team.short_name if c.team }}</span></span></div>
+{% endmacro %}
+{% block content %}
+{% set qcls = '' if S.category == S.categories[0] else '?cls=' ~ S.category %}
+{% set e = ev.event %}{% set c = ev.circuit %}
+<main class="page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow"><a href="/{{ S.slug }}/calendar{{ qcls }}{{ ('&' if qcls else '?') ~ 'year=' ~ ev.season }}">{{ ev.season }} calendar</a> · Round {{ e.round }}{% if S.categories|length > 1 and S.category != S.name %} · {{ S.category }}{% endif %}</div>
+      <h1 class="page-title">{{ e.name }}</h1>
+      <p class="hero-sub">{% if c %}<span class="flag" data-cc="{{ c.country_code }}"></span>{{ [c.name, c.locality]|select|join(' · ') }} · {% endif %}{{ e.start_date|daterange(e.end_date) }}</p>
+    </div>
+    <nav class="prevnext" aria-label="Other rounds">
+      {% if ev.prev_event_id %}<a class="btn" href="/{{ S.slug }}/race/{{ ev.prev_event_id }}{{ qcls }}"><i data-lucide="chevron-left"></i>Previous</a>{% endif %}
+      {% if ev.next_event_id %}<a class="btn" href="/{{ S.slug }}/race/{{ ev.next_event_id }}{{ qcls }}">Next<i data-lucide="chevron-right"></i></a>{% endif %}
+    </nav>
+  </header>
+
+  <div class="bento bento-page">
+    <!-- ===================== SESSIONS ===================== -->
+    <section class="card span-8" aria-labelledby="sess-h" data-tabs-scope>
+      <div class="card-head"><h2 id="sess-h"><i data-lucide="flag"></i>Sessions</h2></div>
+      {% if not ev.sessions %}
+        <p class="muted">No {{ S.category }} sessions in this weekend.</p>
+      {% else %}
+      <div class="tabs tabs-scroll" role="tablist" data-tabs data-tabs-hash>
+        {% for x in ev.sessions %}
+        <button role="tab" class="tab {% if x.id == active_id %}is-active{% endif %} {% if x.status == 'CANCELLED' %}is-cancelled{% endif %}"
+                data-tab="{{ x.short_name|lower }}" aria-selected="{{ 'true' if x.id == active_id else 'false' }}">{{ x.short_name }}</button>
+        {% endfor %}
+      </div>
+
+      {% for x in ev.sessions %}
+      <div class="sess-panel" data-panel="{{ x.short_name|lower }}" role="tabpanel" {% if x.id != active_id %}hidden{% endif %}>
+        <div class="sess-meta">
+          <div><strong class="sess-name">{{ x.name }}</strong>
+            <span class="muted small"><time data-utc="{{ x.start_utc }}" data-fmt="dayhm"></time>{% if x.provisional_time %} · provisional{% endif %}</span></div>
+          {% set w = x.weather %}
+          {% if w.summary or w.air_temp_c is not none %}
+          <div class="wx-strip small">
+            <span class="wx-sum"><i data-lucide="{{ {'Sunny':'sun','Dry':'sun','Cloudy':'cloud-sun','Showers':'cloud-drizzle','Wet':'cloud-rain'}.get(w.summary, 'cloud') }}"></i>{{ w.summary or '' }}</span>
+            <span>Air <b class="num">{{ v(w.air_temp_c, '°') }}</b></span>
+            <span>Track <b class="num">{{ v(w.track_temp_c, '°') }}</b></span>
+            {% if w.humidity_pct is not none %}<span>Humidity <b class="num">{{ v(w.humidity_pct, '%') }}</b></span>{% endif %}
+            {% if w.wind_kph is not none %}<span>Wind <b class="num">{{ v(w.wind_kph, ' km/h') }}</b></span>{% endif %}
+            {% if w.rain_chance_pct is not none %}<span>Rain <b class="num">{{ v(w.rain_chance_pct, '%') }}</b></span>{% endif %}
+          </div>
+          {% endif %}
+        </div>
+
+        {% if x.status == 'CANCELLED' %}
+          <p class="empty">This session was cancelled.</p>
+        {% elif not x.results %}
+          <p class="empty">{% if x.status in ('SCHEDULED', 'LIVE') %}Starts <time data-utc="{{ x.start_utc }}" data-fmt="full"></time>.{% else %}Results for this session aren't loaded yet.{% endif %}</p>
+        {% else %}
+        {% set racey = x.type in ('RACE', 'SPRINT') %}{% set quali = x.type in ('QUALIFYING', 'SPRINT_QUALIFYING') %}
+        {% set qparts = [] %}{% for r in x.results %}{% for k in (r.qualifying or {}) %}{% if k not in qparts %}{% set _ = qparts.append(k) %}{% endif %}{% endfor %}{% endfor %}
+        {% set has_pits = x.results|selectattr('pit_stops')|list|length > 0 %}
+        <div class="table-wrap">
+          <table class="standings results">
+            <thead><tr>
+              <th class="num">Pos</th><th>{{ S.competitor_label }}</th>
+              {% if racey %}<th class="num hide-sm">Grid</th><th class="num hide-sm">Laps</th>{% if has_pits %}<th class="num hide-sm">Pits</th>{% endif %}<th class="num">Time / gap</th><th class="num">Pts</th>
+              {% elif quali %}{% for k in qparts|sort %}<th class="num hide-sm">{{ k|upper }}</th>{% endfor %}<th class="num">Best</th><th class="num">Gap</th><th class="num hide-sm">Laps</th>
+              {% else %}<th class="num">Best lap</th><th class="num">Gap</th><th class="num hide-sm">Laps</th>{% if x.results|selectattr('top_speed_kph')|list %}<th class="num hide-sm">Top speed</th>{% endif %}{% endif %}
+            </tr></thead>
+            <tbody>
+            {% set has_speed = x.results|selectattr('top_speed_kph')|list|length > 0 %}
+            {% for r in x.results %}
+              <tr class="{% if not r.position %}is-out{% endif %}">
+                <td class="num pos">{{ r.position or r.status }}</td>
+                <td>{{ who(r.competitor) }}</td>
+                {% if racey %}
+                  <td class="num hide-sm">{{ r.grid or '—' }}{% if r.positions_gained %} <span class="delta {{ 'up' if r.positions_gained > 0 else 'down' }}">{{ '▲' if r.positions_gained > 0 else '▼' }}{{ r.positions_gained|abs }}</span>{% endif %}</td>
+                  <td class="num hide-sm">{{ r.laps if r.laps is not none else '—' }}</td>
+                  {% if has_pits %}<td class="num hide-sm">{{ r.pit_stops if r.pit_stops is not none else '—' }}</td>{% endif %}
+                  <td class="num">{{ r.time or (r.status_detail if not r.position else '') or '—' }}{% if r.is_fastest_lap %} <span class="fl-badge" title="Fastest lap {{ r.best_lap }}">FL</span>{% endif %}</td>
+                  <td class="num strong">{{ r.points|pts if r.points else '' }}</td>
+                {% elif quali %}
+                  {% for k in qparts|sort %}<td class="num hide-sm muted">{{ (r.qualifying or {}).get(k, '') }}</td>{% endfor %}
+                  <td class="num">{{ r.best_lap or '—' }}</td>
+                  <td class="num muted">{{ ('+%.3f'|format(r.gap_ms / 1000)) if r.gap_ms else ('—' if r.position != 1 else '') }}</td>
+                  <td class="num hide-sm">{{ r.laps if r.laps is not none else '—' }}</td>
+                {% else %}
+                  <td class="num">{{ r.best_lap or '—' }}</td>
+                  <td class="num muted">{{ ('+%.3f'|format(r.gap_ms / 1000)) if r.gap_ms else ('—' if r.position != 1 else '') }}</td>
+                  <td class="num hide-sm">{{ r.laps if r.laps is not none else '—' }}</td>
+                  {% if has_speed %}<td class="num hide-sm">{{ v(r.top_speed_kph, ' km/h', '%.1f') }}</td>{% endif %}
+                {% endif %}
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% endif %}
+    </section>
+
+    <!-- ===================== CIRCUIT ===================== -->
+    <section class="card span-4" aria-labelledby="circ-h">
+      <div class="card-head"><h2 id="circ-h"><i data-lucide="map-pin"></i>Circuit</h2></div>
+      {% if c %}
+      {% if c.map_url %}<img class="circuit-map" src="{{ c.map_url }}" alt="Track layout of {{ c.name }}" loading="lazy">{% endif %}
+      <div class="stat-grid stat-grid-2">
+        <div class="stat"><span class="stat-v num">{{ '%.3f'|format(c.length_km) if c.length_km else '—' }}</span><span class="stat-k">km / lap</span></div>
+        <div class="stat"><span class="stat-v num">{{ c.turns or '—' }}</span><span class="stat-k">Turns{% if c.left_turns is not none %} · {{ c.left_turns }}L {{ c.right_turns }}R{% endif %}</span></div>
+        {% if c.longest_straight_m %}<div class="stat"><span class="stat-v num">{{ c.longest_straight_m }}</span><span class="stat-k">m longest straight</span></div>{% endif %}
+        {% if c.first_held %}<div class="stat"><span class="stat-v num">{{ c.first_held }}</span><span class="stat-k">First held</span></div>{% endif %}
+      </div>
+      {% if c.lap_record %}
+      <div class="fl-row record"><span class="fl-badge"><i data-lucide="timer"></i>Lap record</span>
+        <span><strong class="num">{{ c.lap_record }}</strong> {{ c.lap_record_holder or '' }}{% if c.lap_record_year %} · {{ c.lap_record_year }}{% endif %}</span></div>
+      {% endif %}
+      <p class="muted small">Track time zone: {{ c.timezone or '—' }}. Times on this page are in your local time.</p>
+      {% else %}<p class="muted">No circuit details.</p>{% endif %}
+    </section>
+
+    {% if page_json %}
+    <!-- ===================== TYRE STRATEGY (F1) ===================== -->
+    <section class="card span-12" aria-labelledby="tyre-h">
+      <div class="card-head"><h2 id="tyre-h"><i data-lucide="circle-dot"></i>Tyre strategy</h2>
+        <div class="chart-legend" id="tyre-legend"></div></div>
+      <div id="tyre-chart" class="tyre-chart"></div>
+    </section>
+
+    <!-- ===================== LAP TIMES (F1) ===================== -->
+    <section class="card span-12" aria-labelledby="laps-h">
+      <div class="card-head"><h2 id="laps-h"><i data-lucide="activity"></i>Race lap times</h2>
+        <div class="tabs" role="tablist">
+          <button role="tab" class="tab is-active" data-mode="time" aria-selected="true">Lap time</button>
+          <button role="tab" class="tab" data-mode="gap" aria-selected="false">Gap to leader</button>
+        </div>
+      </div>
+      <div class="picker" id="lap-picker" aria-label="Choose up to 6 drivers"></div>
+      <div class="chart chart-tall" id="lap-chart"></div>
+    </section>
+    {% endif %}
+  </div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/race.js"></script>{% endblock %}

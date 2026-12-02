@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ cal.season }} calendar · {{ S.name }}{% if S.categories|length > 1 and S.category != S.name %} {{ S.category }}{% endif %}{% endblock %}
+{% block content %}
+{% set qcls = '' if S.category == S.categories[0] else '?cls=' ~ S.category %}
+<main class="page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">{{ S.name }}{% if S.categories|length > 1 and S.category != S.name %} · {{ S.category }}{% endif %}</div>
+      <h1 class="page-title">{{ cal.season }} Calendar</h1>
+      {% set done = cal.events|selectattr('race_status', 'ne', 'SCHEDULED')|list|length %}
+      <p class="muted">{{ cal.events|length }} rounds · {{ done }} completed{% if cal.events|selectattr('provisional_times')|list %} · session times provisional until the official timetable is out{% endif %}</p>
+    </div>
+    {% if seasons|length > 1 %}
+    <nav class="tabs" aria-label="Season">
+      {% for x in seasons|sort(attribute='year') %}
+      <a class="tab {% if x.year == cal.season %}is-active{% endif %}" href="/{{ S.slug }}/calendar?year={{ x.year }}{{ '&cls=' ~ S.category if qcls }}">{{ x.year }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+
+  <ol class="cal-grid" aria-label="Rounds">
+    {% for e in cal.events %}
+    {% set state = 'next' if e.id == next_id else ('cancelled' if e.race_status == 'CANCELLED' else ('done' if e.race_status == 'FINISHED' else 'upcoming')) %}
+    <li>
+      <a class="cal-card is-{{ state }}" href="/{{ S.slug }}/race/{{ e.id }}{{ qcls }}">
+        <div class="cal-top">
+          <span class="cal-round num">R{{ e.round }}</span>
+          {% if e.circuit %}<span class="flag" data-cc="{{ e.circuit.country_code }}"></span>{% endif %}
+          <span class="cal-dates num">{{ e.start_date|daterange(e.end_date) }}</span>
+          {% if state == 'next' %}<span class="pill pill-accent">Next</span>
+          {% elif state == 'cancelled' %}<span class="pill">Race cancelled</span>
+          {% elif e.is_sprint_weekend and S.slug == 'f1' %}<span class="pill">Sprint</span>{% endif %}
+        </div>
+        <h2 class="cal-name">{{ e.name }}</h2>
+        <div class="muted small cal-venue">{% if e.circuit %}{{ [e.circuit.name, e.circuit.locality]|select|join(' · ') }}{% endif %}</div>
+        <div class="cal-res">
+          {% if e.winner %}
+            {% for label, w in [('Winner', e.winner), ('Pole', e.pole)] if w %}
+            <div class="cal-who" style="--team: {{ w.team.color }}"><span class="k">{{ label }}</span><span class="stripe"></span><span>{{ w.last_name }}</span></div>
+            {% endfor %}
+          {% elif state == 'done' or state == 'cancelled' %}
+            <div class="muted small">{{ 'Race called off' if state == 'cancelled' else 'Results not loaded' }}{% if e.sprint_winner %} · Sprint: {{ e.sprint_winner.last_name }}{% endif %}</div>
+          {% elif e.race_utc %}
+            <div class="small"><span class="k">Race</span> <time data-utc="{{ e.race_utc }}" data-fmt="dayhm"></time>{% if e.provisional_times %} <span class="muted">(provisional)</span>{% endif %}</div>
+          {% endif %}
+        </div>
+      </a>
+    </li>
+    {% endfor %}
+  </ol>
+</main>
+{% endblock %}

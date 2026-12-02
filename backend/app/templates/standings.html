@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% set is_team = kind == 'teams' %}
+{% set noun = (S.team_label if is_team else S.competitor_label) ~ 's' %}
+{% block title %}{{ st.season }} {{ noun }}' standings · {{ S.name }}{% endblock %}
+{% block content %}
+{% set qcls = '' if S.category == S.categories[0] else 'cls=' ~ S.category %}
+{# Sequential single-hue ramp (blue), dark -> bright on the dark surface: brighter = more points that round. #}
+{% set ramp = ['#0f4a96', '#1757ac', '#1b64be', '#2370cd', '#257de0', '#338ced', '#519ced', '#6aabf1', '#84b9f3', '#9dc8f7'] %}
+<main class="page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">{{ S.name }}{% if S.categories|length > 1 and S.category != S.name %} · {{ S.category }}{% endif %} · after round {{ st.after_round or 0 }}{% if st.total_rounds %} of {{ st.total_rounds }}{% endif %}</div>
+      <h1 class="page-title">{{ st.season }} {{ noun }}' standings</h1>
+    </div>
+    <div class="head-controls">
+      <nav class="tabs" aria-label="Table">
+        {% for k, label in [('drivers', S.competitor_label ~ 's'), ('teams', S.team_label ~ 's')] %}
+        <a class="tab {% if kind == k %}is-active{% endif %}" href="/{{ S.slug }}/standings?kind={{ k }}{{ '&' ~ qcls if qcls }}{{ '&year=' ~ st.season if seasons|length > 1 }}">{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% if seasons|length > 1 %}
+      <nav class="tabs" aria-label="Season">
+        {% for x in seasons|sort(attribute='year') %}
+        <a class="tab {% if x.year == st.season %}is-active{% endif %}" href="/{{ S.slug }}/standings?kind={{ kind }}&year={{ x.year }}{{ '&' ~ qcls if qcls }}">{{ x.year }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+
+  {% if not st.rows %}
+  <section class="card"><p class="muted">No standings yet for {{ st.season }}.</p></section>
+  {% else %}
+  <div class="bento bento-page">
+    <section class="card span-12" aria-labelledby="prog-h">
+      <div class="card-head"><h2 id="prog-h"><i data-lucide="trending-up"></i>Points progression</h2>
+        <span class="muted small">Pick up to 8</span></div>
+      <div class="picker" id="std-picker"></div>
+      <div class="chart chart-tall" id="std-chart"></div>
+    </section>
+
+    <section class="card span-12" aria-labelledby="tbl-h">
+      <div class="card-head"><h2 id="tbl-h"><i data-lucide="list-ordered"></i>Table &amp; points by round</h2>
+        <div class="heat-legend small muted" aria-hidden="true">0
+          <span class="heat-scale">{% for c in ramp %}<i style="background:{{ c }}"></i>{% endfor %}</span>{{ max_scored|pts }} pts in a round</div></div>
+      <div class="table-wrap heat-wrap">
+        <table class="standings heat">
+          <thead><tr>
+            <th class="num sticky c1">Pos</th><th class="sticky c2">{{ S.team_label if is_team else S.competitor_label }}</th>
+            <th class="num">Pts</th><th class="num hide-sm">Gap</th><th class="num">Wins</th><th class="num hide-sm">Pod.</th>
+            {% if not is_team %}<th class="num hide-sm">Poles</th>{% endif %}
+            {% for r in st.rounds %}<th class="num rnd" title="Round {{ r.round }} · {{ r.name }}"><span class="flag" data-cc="{{ r.country_code }}"></span>{{ r.round }}</th>{% endfor %}
+          </tr></thead>
+          <tbody>
+          {% for row in st.rows %}
+            {% set t = row.team if is_team else row.competitor.team %}
+            <tr style="--team: {{ t.color if t else 'var(--text-3)' }}">
+              <td class="num pos sticky c1">{{ row.position }}</td>
+              <td class="sticky c2">
+                {% if is_team %}
+                <div class="drv"><span class="stripe"></span><span><strong>{{ t.short_name }}</strong><span class="muted small drv-team">{{ row.members|map(attribute='last_name')|join(' · ') }}</span></span></div>
+                {% else %}
+                {% set c = row.competitor %}
+                <a class="drv drv-link" href="/{{ S.slug }}/h2h?a={{ c.slug }}{{ '&' ~ qcls if qcls }}" title="Compare {{ c.last_name }} with their team-mate">
+                  <span class="stripe"></span><span class="drv-num num">{{ c.number or '' }}</span>
+                  <span><strong>{{ c.first_name }} {{ c.last_name|upper }}</strong><span class="muted small drv-team">{{ t.short_name if t }}</span></span></a>
+                {% endif %}
+              </td>
+              <td class="num strong">{{ row.points|pts }}</td>
+              <td class="num muted hide-sm">{% if row.gap_to_leader %}−{{ row.gap_to_leader|pts }}{% else %}—{% endif %}</td>
+              <td class="num">{{ row.wins }}</td>
+              <td class="num hide-sm">{{ row.podiums }}</td>
+              {% if not is_team %}<td class="num hide-sm">{{ row.poles }}</td>{% endif %}
+              {% for r in row.rounds %}
+                {% set idx = ((r.scored / max_scored) * (ramp|length - 1))|round(0, 'ceil')|int if (r.scored > 0 and max_scored) else -1 %}
+                <td class="num cell" {% if idx >= 0 %}style="background:{{ ramp[idx] }};color:{{ '#0B0B0F' if idx >= 7 else '#fff' }}"{% endif %}
+                    title="Round {{ r.round }}: {{ r.scored|pts }} pts{% if r.position %} · P{{ r.position }} after the round{% endif %}">{{ r.scored|pts if r.scored else '·' }}</td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">Each cell is the points scored that round (race + sprint); hover a cell for the position after it.{% if not is_team %} Click a name to compare them head-to-head.{% endif %}</p>
+    </section>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/standings.js"></script>{% endblock %}

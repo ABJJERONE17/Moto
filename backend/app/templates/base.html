@@ -1,0 +1,82 @@
+{# Shared shell: head + theme bootstrap, top bar (series, page tabs, class chips), footer. #}
+{% set q_cls = '' if S.category == S.categories[0] else 'cls=' ~ S.category %}
+{% macro link(path, extra='') %}{{ path }}{% set qs = [q_cls, extra]|select|join('&') %}{% if qs %}?{{ qs }}{% endif %}{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ S.name }}{% endblock %} · Paddock</title>
+  <meta name="theme-color" content="#0B0B0F">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/pages.css">
+  <script>
+    /* Apply saved team theme before first paint (no flash). */
+    (function () {
+      var root = document.documentElement;
+      root.style.setProperty("--accent", "{{ S.color }}");
+      root.style.setProperty("--accent-ink", "#FFFFFF");
+      try {
+        var f = JSON.parse(localStorage.getItem("paddock.fav.{{ S.slug }}") || "null");
+        if (f && f.accent) { root.style.setProperty("--accent", f.accent); root.style.setProperty("--accent-ink", f.ink || "#fff"); }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body data-series="{{ S.slug }}" data-category="{{ S.category }}" data-page="{{ page }}">
+
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Paddock home">
+    <span class="brand-mark"></span><span class="brand-name">PADDOCK</span>
+  </a>
+
+  <nav class="seg" aria-label="Series">
+    {% set same = page if page in ('home', 'calendar', 'standings', 'h2h') else 'calendar' %}
+    {% for slug, label in [('f1', 'F1'), ('motogp', 'MotoGP')] %}
+    <a href="/{{ slug }}{{ '' if same == 'home' else '/' ~ same }}" class="seg-btn {% if S.slug == slug %}is-active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <nav class="pagetabs" aria-label="Pages">
+    {% for key, label, icon, path in [('home', 'Home', 'layout-grid', ''), ('calendar', 'Calendar', 'calendar-days', '/calendar'),
+                                     ('standings', 'Standings', 'list-ordered', '/standings'), ('h2h', 'Head-to-Head', 'swords', '/h2h')] %}
+    <a href="{{ link('/' ~ S.slug ~ path) }}" class="pagetab {% if page == key or (key == 'calendar' and page == 'race') %}is-active{% endif %}"
+       {% if page == key %}aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i><span>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+
+  {% if S.categories|length > 1 %}
+  <nav class="chips" aria-label="Class">
+    {% for c in S.categories %}
+      <a href="{{ cls_base }}{{ '' if c == S.categories[0] else ('&' if '?' in cls_base else '?') ~ 'cls=' ~ c }}" class="chip {% if c == S.category %}is-active{% endif %}">{{ c }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <div class="topbar-right">
+    {% if demo %}<span class="pill pill-warn" title="Simulated season. Real data arrives with the ingestion scripts.">Demo data</span>{% endif %}
+    <span class="tz" id="tz-label" title="All times shown in your local time zone"></span>
+    {% block actions %}{% endblock %}
+  </div>
+</header>
+
+{% block content %}{% endblock %}
+
+<footer class="foot muted small">
+  {% block footer %}
+  {% if demo %}Showing a simulated season. Real data comes from FastF1/OpenF1 and MotoGP's public results feed once the ingestion scripts run.
+  {% else %}Data: {{ source }}{% if updated_at %} · updated <time data-utc="{{ updated_at }}" data-fmt="full"></time>{% endif %}.{% endif %}
+  {% if api_url %}JSON for this view: <a href="{{ api_url }}">{{ api_url.split('?')[0] }}</a>{% endif %}
+  {% endblock %}
+</footer>
+
+{% block body_end %}{% endblock %}
+{% if page_json %}<script id="page-data" type="application/json">{{ page_json|safe }}</script>{% endif %}
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<script src="/static/core.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

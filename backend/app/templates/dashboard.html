@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% macro v(x, suffix='', f='%.0f') %}{% if x is not none %}{{ f|format(x) }}{{ suffix|safe }}{% else %}—{% endif %}{% endmacro %}
+{% set s = d.series %}{% set n = d.next %}{% set lr = d.last_race %}{% set pr = d.progress %}
+{% block title %}{{ s.name }}{% if s.categories|length > 1 %} {{ s.category }}{% endif %}{% endblock %}
+{% block actions %}
+    <button class="btn btn-accent" id="open-customizer" type="button">
+      <i data-lucide="palette"></i><span>Customize</span>
+    </button>
+{% endblock %}
+{% block content %}
+<main class="bento">
+
+  <!-- ===================== NEXT SESSION HERO ===================== -->
+  <section class="card hero span-8 row-2" aria-labelledby="hero-title">
+    {% if n %}
+    <div class="hero-glow"></div>
+    <div class="eyebrow">
+      <span>{% if n.event.next_season %}{{ n.event.season_year }} · {% endif %}Round {{ n.event.round }} / {{ n.event.season_rounds or pr.total }}</span>
+      {% if n.event.next_season %}<span class="pill">{{ 'Season opener' if n.event.round == 1 else 'Next season' }}</span>{% endif %}
+      {% if n.event.is_sprint_weekend and s.slug == 'f1' %}<span class="pill pill-accent">Sprint weekend</span>{% endif %}
+      <span class="pill pill-live" id="live-pill" {% if not n.session.is_live %}hidden{% endif %}><span class="dot"></span>Live</span>
+    </div>
+    <h1 id="hero-title" class="hero-title">{{ n.event.name }}</h1>
+    {% if n.circuit %}
+    <p class="hero-sub"><span class="flag" data-cc="{{ n.circuit.country_code }}"></span>{{ n.circuit.name }} · {{ n.circuit.locality }}</p>
+    {% endif %}
+
+    <div class="countdown-wrap">
+      <div class="label" id="cd-label">{{ n.session.name }} starts in</div>
+      <div class="countdown" id="countdown" data-start="{{ n.session.start_utc }}" data-end="{{ n.session.end_utc }}" role="timer" aria-live="off">
+        <div class="cd-cell"><span class="cd-num" data-unit="d">--</span><span class="cd-unit">Days</span></div>
+        <div class="cd-cell"><span class="cd-num" data-unit="h">--</span><span class="cd-unit">Hrs</span></div>
+        <div class="cd-cell"><span class="cd-num" data-unit="m">--</span><span class="cd-unit">Min</span></div>
+        <div class="cd-cell"><span class="cd-num" data-unit="s">--</span><span class="cd-unit">Sec</span></div>
+      </div>
+      <div class="cd-when"><time data-utc="{{ n.session.start_utc }}" data-fmt="full"></time>{% if n.provisional %} <span class="pill pill-warn" title="The official timetable isn't out yet: times follow the standard weekend schedule.">Provisional times</span>{% endif %}</div>
+    </div>
+
+    <ol class="schedule" aria-label="Weekend schedule">
+      {% for x in n.schedule %}
+      <li class="sched-item {% if x.is_next %}is-next{% endif %} is-{{ x.status|lower }}">
+        <span class="sched-day"><time data-utc="{{ x.start_utc }}" data-fmt="dow"></time></span>
+        <span class="sched-name">{{ x.short_name }}</span>
+        <span class="sched-full">{{ x.name }}</span>
+        <span class="sched-time num"><time data-utc="{{ x.start_utc }}" data-fmt="hm"></time></span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="eyebrow">Season {{ d.season.year }}</div>
+    <h1 class="hero-title">Season complete</h1>
+    <p class="hero-sub">No upcoming sessions in the {{ s.category }} calendar.</p>
+    {% endif %}
+  </section>
+
+  <!-- ===================== FAVORITE ===================== -->
+  <section class="card fav span-4 row-2" id="fav-card" aria-label="Your favourite">
+    <!-- rendered by app.js -->
+  </section>
+
+  <!-- ===================== LEADER PODIUM ===================== -->
+  <section class="card span-4" aria-labelledby="podium-h">
+    <div class="card-head">
+      <h2 id="podium-h"><i data-lucide="trophy"></i>Championship</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab is-active" data-podium="drivers" aria-selected="true">{{ s.competitor_label }}s</button>
+        <button role="tab" class="tab" data-podium="teams" aria-selected="false">{{ s.team_label }}s</button>
+      </div>
+    </div>
+    <div class="podium" id="podium"></div>
+    <p class="muted small" id="podium-note"></p>
+  </section>
+
+  <!-- ===================== CIRCUIT + WEATHER ===================== -->
+  <section class="card span-4" aria-labelledby="circuit-h">
+    <div class="card-head"><h2 id="circuit-h"><i data-lucide="map-pin"></i>Circuit &amp; weather</h2></div>
+    {% if n and n.circuit %}{% set c = n.circuit %}{% set w = n.weather %}
+    <div class="stat-grid">
+      <div class="stat"><span class="stat-v num">{{ '%.3f'|format(c.length_km) if c.length_km else '—' }}</span><span class="stat-k">km / lap</span></div>
+      <div class="stat"><span class="stat-v num">{{ c.turns or '—' }}</span><span class="stat-k">Turns</span></div>
+      <div class="stat"><span class="stat-v num">{{ c.race_laps or '—' }}</span><span class="stat-k">Race laps</span></div>
+      <div class="stat"><span class="stat-v num">{{ c.race_distance_km or '—' }}</span><span class="stat-k">Race km</span></div>
+    </div>
+    <div class="weather">
+      <div class="wx-main">
+        <i data-lucide="{{ {'Sunny':'sun','Dry':'sun','Cloudy':'cloud-sun','Showers':'cloud-drizzle','Wet':'cloud-rain'}.get(w.summary, 'cloud') }}"></i>
+        <div><div class="wx-sum">{{ w.summary or 'No forecast yet' }}</div><div class="muted small">{% if w.summary %}{{ w.for_session }} forecast{% else %}Available ~2 weeks out{% endif %}</div></div>
+      </div>
+      <dl class="wx-list">
+        <div><dt>Air</dt><dd class="num">{{ v(w.air_temp_c, '°') }}</dd></div>
+        <div><dt>Track</dt><dd class="num">{{ v(w.track_temp_c, '°') }}</dd></div>
+        <div><dt>Rain</dt><dd class="num">{{ v(w.rain_chance_pct, '%') }}</dd></div>
+        <div><dt>Wind</dt><dd class="num">{{ v(w.wind_kph, '<small>km/h</small>') }}</dd></div>
+      </dl>
+    </div>
+    <p class="muted small circuit-tz">Track time zone: {{ c.timezone }} · <time data-utc="{{ n.session.start_utc }}" data-fmt="track" data-tz="{{ c.timezone }}"></time> local at circuit</p>
+    {% else %}<p class="muted">No upcoming circuit.</p>{% endif %}
+  </section>
+
+  <!-- ===================== SEASON PROGRESS ===================== -->
+  <section class="card span-4" aria-labelledby="progress-h">
+    <div class="card-head"><h2 id="progress-h"><i data-lucide="flag"></i>Season {{ pr.year }}</h2>
+      <span class="muted small">{{ pr.total - pr.completed }} to go</span></div>
+    <div class="progress-big"><span class="num big">{{ pr.completed }}</span><span class="muted num">/ {{ pr.total }} rounds</span><span class="pct num">{{ pr.pct }}%</span></div>
+    <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ pr.total }}" aria-valuenow="{{ pr.completed }}"><span style="width: {{ pr.pct }}%"></span></div>
+    <ol class="cal-dots" aria-label="Calendar">
+      {% for e in pr.calendar %}
+      <li class="cal-dot is-{{ e.status }}{% if e.sprint and s.slug == 'f1' %} is-sprint{% endif %}" title="R{{ e.round }} · {{ e.name }}" data-cc="{{ e.country_code }}"><span class="sr-only">Round {{ e.round }} {{ e.name }} {{ e.status }}</span></li>
+      {% endfor %}
+    </ol>
+    <div class="legend-row small muted">
+      <span><i class="lg lg-done"></i>Done</span><span><i class="lg lg-next"></i>Next</span><span><i class="lg lg-up"></i>Upcoming</span>{% if s.slug == 'f1' %}<span><i class="lg lg-sprint"></i>Sprint</span>{% endif %}
+    </div>
+  </section>
+
+  <!-- ===================== LAST RACE ===================== -->
+  <section class="card span-5" aria-labelledby="last-h">
+    {% if lr %}
+    <div class="card-head"><h2 id="last-h"><i data-lucide="flag-triangle-right"></i>Last race</h2>
+      <span class="muted small">R{{ lr.event.round }} · {{ lr.event.name }}</span></div>
+    <ol class="top3">
+      {% for p in lr.podium %}
+      <li class="top3-row" style="--team: {{ p.competitor.team.color }}">
+        <span class="pos num">{{ p.position }}</span>
+        <span class="stripe"></span>
+        <span class="who"><strong>{{ p.competitor.last_name|upper }}</strong><span class="muted small">{{ p.competitor.team.short_name }}</span></span>
+        <span class="gain small muted num">{% set g = p.grid - p.position %}{% if g > 0 %}▲{{ g }}{% elif g < 0 %}▼{{ -g }}{% else %}—{% endif %}</span>
+        <span class="time num">{{ p.time }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% if lr.fastest_lap %}
+    <div class="fl-row"><span class="fl-badge"><i data-lucide="timer"></i>Fastest lap</span>
+      <span>{{ lr.fastest_lap.competitor.last_name }}</span><span class="num">{{ lr.fastest_lap.time }}</span><span class="muted small num">Lap {{ lr.fastest_lap.lap }}</span></div>
+    {% endif %}
+    {% else %}<div class="card-head"><h2 id="last-h">Last race</h2></div><p class="muted">No races yet this season.</p>{% endif %}
+  </section>
+
+  <!-- ===================== PACE CHART ===================== -->
+  <section class="card span-7" aria-labelledby="pace-h">
+    {% if lr and not lr.has_laps %}
+    {# No lap-by-lap feed (MotoGP): gap-to-winner bars from the classification instead. #}
+    {% set top = (lr.classification|selectattr('position')|list)[:10] %}
+    {% set gl = top|map(attribute='gap_ms')|reject('none')|list %}{% set mx = (gl|max) if gl else 1 %}
+    <div class="card-head"><h2 id="pace-h"><i data-lucide="bar-chart-3"></i>Race gaps · top 10</h2>
+      <span class="muted small">{{ lr.event.name }} · to the winner</span></div>
+    <ol class="gapbars" aria-label="Gap to the winner, top 10 finishers">
+      {% for r in top %}{% set lapped = r.gap_ms is none and r.position > 1 %}
+      <li title="P{{ r.position }} {{ r.competitor.first_name }} {{ r.competitor.last_name }} · {{ r.time }}">
+        <span class="gb-pos num">P{{ r.position }}</span>
+        <span class="gb-name">{{ r.competitor.last_name }}<small>{{ r.competitor.team.short_name if r.competitor.team }}</small></span>
+        <span class="gb-track"><span class="gb-bar{% if lapped %} is-lapped{% endif %}" style="width:{{ 100 if lapped else ((r.gap_ms or 0) / mx * 100)|round(1) }}%;background:{{ r.competitor.team.color if r.competitor.team else 'var(--accent)' }}"></span></span>
+        <span class="gb-val num">{{ r.time }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="muted small gb-note">Lap-by-lap timing isn't published in MotoGP's open data feed, so this card shows the finishing gaps.</p>
+    {% else %}
+    <div class="card-head"><h2 id="pace-h"><i data-lucide="activity"></i>Race pace · top 3</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" class="tab is-active" data-pace="time" aria-selected="true">Lap time</button>
+        <button role="tab" class="tab" data-pace="gap" aria-selected="false">Gap to P1</button>
+      </div>
+    </div>
+    <div class="chart" id="pace-chart" aria-describedby="pace-desc"></div>
+    <p id="pace-desc" class="sr-only">Lap-by-lap times for the top three finishers of the last race. Lap 1 and pit laps are excluded.</p>
+    {% endif %}
+  </section>
+
+  <!-- ===================== DRIVER STANDINGS ===================== -->
+  <section class="card span-8" aria-labelledby="std-h">
+    <div class="card-head"><h2 id="std-h"><i data-lucide="list-ordered"></i>{{ s.competitor_label }}s' standings</h2>
+      <span class="muted small">After round {{ d.drivers.round }}</span></div>
+    <div class="table-wrap">
+      <table class="standings" id="drivers-table">
+        <thead><tr><th class="num">Pos</th><th>{{ s.competitor_label }}</th><th class="hide-sm">Progression</th><th class="num">Wins</th><th class="num hide-sm">Pod.</th><th class="num">Pts</th><th class="num hide-sm">Gap</th></tr></thead>
+        <tbody>
+        {% for r in d.drivers.rows %}
+          <tr data-comp="{{ r.competitor.slug }}" style="--team: {{ r.competitor.team.color }}">
+            <td class="num pos">{{ r.position }}</td>
+            <td><div class="drv"><span class="stripe"></span><span class="drv-num num">{{ r.competitor.number }}</span>
+              <span><strong>{{ r.competitor.first_name }} {{ r.competitor.last_name|upper }}</strong><span class="muted small drv-team">{{ r.competitor.team.short_name }}</span></span></div></td>
+            <td class="hide-sm"><svg class="spark" data-points="{{ r.progression|join(',') }}" viewBox="0 0 120 28" preserveAspectRatio="none" aria-hidden="true"></svg></td>
+            <td class="num">{{ r.wins }}</td>
+            <td class="num hide-sm">{{ r.podiums }}</td>
+            <td class="num strong">{{ r.points|pts }}</td>
+            <td class="num muted hide-sm">{% if r.gap %}−{{ r.gap|pts }}{% else %}—{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===================== TEAM STANDINGS ===================== -->
+  <section class="card span-4" aria-labelledby="tstd-h">
+    <div class="card-head"><h2 id="tstd-h"><i data-lucide="users"></i>{{ s.team_label }}s</h2></div>
+    {% set top = (d.teams.rows[0].points if d.teams.rows else 1) or 1 %}
+    <ol class="team-list">
+      {% for r in d.teams.rows %}
+      <li class="team-row" data-team="{{ r.team.slug }}" style="--team: {{ r.team.color }}">
+        <span class="num pos">{{ r.position }}</span>
+        <div class="team-body">
+          <div class="team-top"><strong>{{ r.team.short_name }}</strong><span class="num strong">{{ r.points|pts }}</span></div>
+          <div class="team-bar"><span style="width: {{ (100 * r.points / top)|round(1) }}%"></span></div>
+          <div class="muted small">{{ r.drivers|join(' · ') }}</div>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</main>
+
+{% endblock %}
+
+{% block body_end %}
+<!-- ===================== CUSTOMIZER DRAWER ===================== -->
+<dialog class="drawer" id="customizer" aria-labelledby="cust-h">
+  <form method="dialog" class="drawer-inner">
+    <div class="drawer-head">
+      <h2 id="cust-h">Make it yours</h2>
+      <button class="icon-btn" value="close" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="muted small">Pick a team to theme the app in its colours, then pin a {{ s.competitor_label|lower }} to the top of your dashboard. Saved on this device.</p>
+    <h3 class="drawer-sub">{{ s.team_label }}</h3>
+    <div class="swatches" id="team-swatches"></div>
+    <h3 class="drawer-sub">{{ s.competitor_label }}</h3>
+    <div class="drivers-pick" id="driver-pick"></div>
+    <div class="drawer-foot">
+      <button class="btn" type="button" id="reset-fav">Reset</button>
+      <button class="btn btn-accent" value="close">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<script id="dashboard-data" type="application/json">{{ data_json|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}
