@@ -1,66 +1,52 @@
-# Refreshes the race data and commits a new snapshot (backend/data/deploy.db).
-# Each commit triggers a Vercel redeploy, so the live site updates on its own.
-name: Update race data
+name: Update Motorsport Data
 
 on:
   schedule:
-    - cron: "0 6 * * 1"   # Monday 06:00 UTC, after the weekend's races
-    - cron: "0 6 * * 4"   # Thursday 06:00 UTC, picks up timetable/forecast for the coming weekend
-  workflow_dispatch: {}    # "Run workflow" button in the Actions tab
+    # Run Sunday and Monday nights UTC after race weekends
+    - cron: "0 23 * * 0,1"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
-concurrency:
-  group: update-data
-  cancel-in-progress: false
-
 jobs:
-  update:
+  update-db:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
+          cache: "pip"
           cache-dependency-path: backend/requirements.txt
 
-      - name: Install
+      - name: Install ingestion dependencies
         run: pip install -r backend/requirements.txt
 
-      - name: Start from the committed snapshot
-        run: cp backend/data/deploy.db backend/data/paddock.db
-
-      - name: Fetch F1
-        working-directory: backend
-        run: python -m scripts.fetch_f1 --latest 2
-        continue-on-error: true   # an upstream outage must not block the MotoGP update
-
-      - name: Fetch MotoGP
-        working-directory: backend
-        run: python -m scripts.fetch_motogp
-        continue-on-error: true
-
-      - name: Fetch F1 track outlines (new circuits only)
-        working-directory: backend
-        run: python -m scripts.fetch_tracks
-        continue-on-error: true
-
-      - name: Export snapshot
-        working-directory: backend
-        run: python -m scripts.export_db
-
-      - name: Commit if changed
+      - name: Seed working DB from committed snapshot
         run: |
-          if git diff --quiet -- backend/data/deploy.db && [ -z "$(git status --porcelain -- backend/app/static/tracks)" ]; then
-            echo "No data changes."
-            exit 0
+          if [ -f backend/data/deploy.db ]; then
+            cp backend/data/deploy.db backend/data/paddock.db
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add backend/data/deploy.db backend/app/static/tracks
-          git commit -m "Update race data ($(date -u +%Y-%m-%d))"
-          git push
+
+      - name: Fetch F1 & MotoGP updates and export deploy.db
+        working-directory: backend
+        run: |
+          python -m scripts.fetch_f1
+          python -m scripts.fetch_motogp
+          python -m scripts.export_db
+
+      - name: Commit updated deploy.db if changed
+        run: |
+          if ! git diff --quiet backend/data/deploy.db; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add backend/data/deploy.db
+            git commit -m "chore: update race data snapshot"
+            git push
+          else
+            echo "No database changes to commit."
+          fi

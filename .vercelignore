@@ -1,7 +1,9 @@
 .venv/
-**/__pycache__/
+.git/
 .github/
+**/__pycache__/
+**/*.pyc
+backend/data/paddock.db*
+backend/data/deploy.tmp
 backend/data/fastf1_cache/
-backend/data/paddock.db
-backend/data/paddock.db-*
-backend/data/*.tmp
+backend/scripts/
