@@ -301,10 +301,14 @@
     try { data = await (await fetch(url, { cache: "no-store" })).json(); } catch (e) { data = { state: "error" }; }
     last = data;
     if (raceMode) {
-      const isLive = data.state === "live" || data.state === "locked";
+      // The schedule decides whether a session is on; OpenF1 decides whether we get its data.
+      const isLive = data.state === "live" || data.state === "locked" || !!(w.live && !replay);
       setRaceState(isLive, w);
       if (data.state === "live") { renderTiming(data); renderGaps(data.timing); }
-      else { renderGaps(null); if (data.state === "locked") renderTiming(data); }
+      else {
+        renderGaps(null);
+        if (isLive) renderTiming({ state: "locked", has_key: data.has_key, session: data.session && data.state === "locked" ? data.session : { name: w.live.name } });
+      }
     } else {
       renderTiming(data);
     }
