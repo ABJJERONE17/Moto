@@ -116,7 +116,7 @@ of the latest session for 7 days.
   line. While a session is live it shows a LIVE badge (top right), the cars on the map and the full timing tower
   with tyre history, fastest lap and pit stops. Under the map, a **gap to leader** strip places every driver's dot
   and code by seconds behind P1 (lapped cars grouped at the end). Otherwise it shows the map and "Session Not Started Yet" with
-  the next session. MotoGP shows its circuit image and the same live/not-started status (no live timing exists).
+  the next session. MotoGP shows its circuit image and, during a session, a live timing tower (see below).
 - F1 outlines live in `backend/app/static/tracks/{circuit}.json`, made by `python -m scripts.fetch_tracks`
   (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits); sector
   boundaries come from one recorded lap's sector times.
@@ -131,7 +131,11 @@ of the latest session for 7 days.
   Without them the map shows the track and a note while a session runs.
 - Replay a past session to see the dots: `/f1?replay=<OpenF1 session_key>&at=<UTC time>&track=<circuit>`,
   e.g. `/f1?replay=11428&at=2026-11-29T16:30:00Z&track=losail` (Qatar race).
-- MotoGP doesn't publish rider positions, so MotoGP shows the official circuit image only.
+- **MotoGP live timing is free.** `GET /api/motogp/live` relays MotoGP's public live-timing feed (Pulselive
+  `timing-gateway/livetiming-lite`, no key). During any MotoGP / Moto2 / Moto3 session the Race tab shows the
+  running order, interval/leader gaps, best and last laps, laps done and pit status, refreshed every 5 s.
+  The feed is unofficial and may change or go offline. It has no rider positions, so the map stays the official
+  circuit image. Add `?timing=1` to `/motogp/live` to show the latest session from the feed at any time.
 
 After fetching data locally, refresh the snapshot before you commit:
 
@@ -153,7 +157,7 @@ backend/
     queries.py     one query per bento widget + dashboard() aggregate
     main.py        FastAPI app: /{series} page, /api/{series}/dashboard
     api.py         Phase 4 JSON endpoints (events, sessions, standings, h2h)
-    live.py        /api/f1/live: live car positions + timing relayed from OpenF1
+    live.py        /api/f1/live (OpenF1) and /api/motogp/live (MotoGP live-timing feed)
     templates/     base.html + dashboard, calendar, race, standings, h2h
     static/        app.css/pages.css, core.js (shared), app.js, race.js, standings.js, h2h.js
   scripts/

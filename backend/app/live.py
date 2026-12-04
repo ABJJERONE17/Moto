@@ -338,3 +338,57 @@ def f1_session_timing(start: datetime):
     if not best or abs(_t(best["date_start"]) - start.timestamp()) > 3 * 3600:
         return {"state": "none"}
     return f1_live(session_key=best["session_key"], full=True)
+
+
+# --------------------------------------------------------------------------- MotoGP
+MGP_LIVE = "https://api.motogp.pulselive.com/motogp/v1/timing-gateway/livetiming-lite"
+_mgp: dict = {"t": 0.0, "data": None}
+_mgp_lock = threading.Lock()
+
+
+def _mgp_feed() -> dict | None:
+    """MotoGP's free live-timing feed (the one motogp.com's live timing page uses). Undocumented:
+    it can change without notice, so every field is read defensively. Cached 3 s for all viewers."""
+    with _mgp_lock:
+        if _mgp["data"] is not None and time.time() - _mgp["t"] < 3:
+            return _mgp["data"]
+        try:
+            req = Request(MGP_LIVE, headers={"User-Agent": "Mozilla/5.0 (paddock-dashboard)", "Accept": "application/json"})
+            with urlopen(req, timeout=8) as r:
+                _mgp.update(data=json.load(r), t=time.time())
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as e:
+            log.warning("MotoGP live timing unreachable: %s", e)
+            if _mgp["data"] is None:
+                return None
+        return _mgp["data"]
+
+
+@router.get("/api/motogp/live")
+def motogp_live():
+    """Live timing tower for whichever MotoGP/Moto2/Moto3 session is on track (or was last)."""
+    d = _mgp_feed()
+    if not d:
+        return {"state": "error"}
+    head, ev = d.get("head") or {}, d.get("event") or {}
+    finished = str(head.get("session_status_id") or "").upper() == "F"
+    rows = []
+    for r in sorted((d.get("rider") or {}).values(), key=lambda r: (r.get("order") or 99)):
+        surname = (r.get("rider_surname") or "").strip()
+        rows.append({
+            "pos": r.get("pos") or None, "n": r.get("rider_number"),
+            "code": surname.replace(" ", "")[:3].upper() or str(r.get("rider_number") or ""),
+            "name": " ".join(x for x in (r.get("rider_name"), surname.title()) if x),
+            "team": r.get("team_name"), "color": "#" + (r.get("color") or "9a9aa6"),
+            "best": r.get("lap_time") or None, "best_lap": r.get("num_lap"),
+            "last": r.get("last_lap_time") or None, "laps": r.get("last_lap"),
+            "gap": r.get("gap_first"), "int": r.get("gap_prev"),
+            "in_pit": bool(r.get("on_pit")), "status": r.get("status_name"),
+        })
+    return {
+        "state": "finished" if finished else "live",
+        "session": {"category": head.get("category"), "name": head.get("session_name"),
+                    "short": head.get("session_shortname"), "event": head.get("event_tv_name") or ev.get("name"),
+                    "circuit": head.get("circuit_name"), "event_start": ev.get("date_start"),
+                    "event_end": ev.get("date_end"), "laps": head.get("num_laps") or None},
+        "rows": rows,
+    }

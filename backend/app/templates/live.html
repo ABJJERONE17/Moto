@@ -46,6 +46,17 @@
         <details class="pit-list" open hidden><summary><i data-lucide="wrench"></i>Pit stops</summary><ol></ol></details>
       </div>
     </section>
+    {% else %}
+    <section class="card span-5 timing-card" id="mgp-timing" aria-labelledby="mgp-timing-h" hidden>
+      <div class="card-head"><h2 id="mgp-timing-h"><i data-lucide="timer"></i>Live timing</h2>
+        <div class="tabs timing-mode" role="tablist" aria-label="Gap shown">
+          <button role="tab" class="tab is-active" data-gap="int" aria-selected="true">Interval</button>
+          <button role="tab" class="tab" data-gap="gap" aria-selected="false">Leader</button>
+        </div></div>
+      <div class="timing-meta"></div>
+      <div class="timing-wrap"><table class="timing"><thead></thead><tbody></tbody></table></div>
+      <p class="muted small mgp-note">From MotoGP's public live-timing feed. It isn't an official API, so it may occasionally be unavailable.</p>
+    </section>
     {% endif %}
   </div>
 </main>

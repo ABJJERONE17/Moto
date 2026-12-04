@@ -336,23 +336,63 @@
     timer = setTimeout(poll, Math.min(Math.max(wait, 1000), 6e5));
   }
 
+  /* MotoGP Race tab: live timing from /api/motogp/live (MotoGP's free live-timing feed). The feed covers
+     whichever class is on track, so the feed (not this page's class schedule) decides when a session is live. */
   function motogpRace() {
+    const box = document.getElementById("mgp-timing");
+    const force = qs.get("timing") === "1";               // show the latest feed even when nothing is running (testing)
     const sched = (n.schedule || []).filter((x) => x.status !== "CANCELLED");
-    const tick = () => {
-      const now = Date.now();
-      const live = sched.find((x) => now >= Date.parse(x.start_utc) && now <= Date.parse(x.end_utc || x.start_utc));
-      const next = sched.find((x) => Date.parse(x.start_utc) > now);
-      pageEl && pageEl.classList.toggle("is-idle", !live);
+    let mode = "int", lastData = null, timer2 = null;
+
+    function feedIsLive(d) {
+      if (!d || d.state !== "live" || !d.session) return false;
+      const a = Date.parse(d.session.event_start), b = Date.parse(d.session.event_end), now = Date.now();
+      return !(a && b) || (now >= a - 36e5 && now <= b + 36e5);  // the feed can hold an old event
+    }
+
+    function render(d, live) {
+      if (!box) return;
+      const s = d.session || {}, $ = (q) => box.querySelector(q);
+      $(".timing-meta").innerHTML = `${live ? `<span class="pill pill-live"><span class="dot"></span>Live</span>` : `<span class="pill">Final</span>`} ` +
+        `<b>${esc(s.category || "")} ${esc(s.short || s.name || "")}</b> <span class="muted">· ${esc(s.event || "")}</span>`;
+      $("thead").innerHTML = `<tr><th class="num">Pos</th><th>Rider</th><th class="num">${mode === "int" ? "Interval" : "Leader"}</th><th class="num">Best lap</th><th class="num hide-xs">Last lap</th><th class="num">Laps</th></tr>`;
+      $("tbody").innerHTML = (d.rows || []).map((r, i) => {
+        const g = mode === "int" ? r.int : r.gap;
+        const gap = i === 0 ? '<span class="muted">Leader</span>' : (g && g !== "0.000" ? `+${esc(g)}` : "");
+        return `<tr title="${esc(r.name)} · ${esc(r.team)}"><td class="num tt-pos">${r.pos ?? i + 1}</td>
+          <td class="tt-who"><span class="tt-bar" style="background:${esc(r.color)}"></span><b>${esc(r.code)}</b><span class="muted num small">${esc(r.n || "")}</span>${r.in_pit ? '<span class="pit-tag">PIT</span>' : ""}</td>
+          <td class="num">${gap}</td><td class="num ${i === 0 ? "t-purple" : ""}">${esc(r.best || "—")}</td>
+          <td class="num hide-xs">${esc(r.last || "—")}</td><td class="num">${r.laps ?? ""}</td></tr>`;
+      }).join("");
+    }
+
+    async function tick() {
+      clearTimeout(timer2);
+      let d = null;
+      try { d = await (await fetch("/api/motogp/live", { cache: "no-store" })).json(); } catch (e) { d = null; }
+      lastData = d;
+      const live = feedIsLive(d), show = live || (force && d && d.rows && d.rows.length);
+      const now = Date.now(), next = sched.find((x) => Date.parse(x.start_utc) > now);
+      pageEl && pageEl.classList.toggle("is-idle", !show);
       const badge = document.getElementById("live-badge"), ns = document.getElementById("not-started");
       if (badge) badge.hidden = !live;
       if (ns) {
-        ns.querySelector("strong").textContent = live ? `${live.name} is live` : "Session Not Started Yet";
-        ns.querySelector(".ns-next").innerHTML = live ? "MotoGP doesn't publish live timing. Results appear here after the session."
-          : next ? `Next: <b>${esc(next.name)}</b> · ${fmtTime(next.start_utc)}` : "";
+        ns.hidden = !!show;
+        ns.querySelector("strong").textContent = "Session Not Started Yet";
+        ns.querySelector(".ns-next").innerHTML = next ? `Next: <b>${esc(next.name)}</b> · ${fmtTime(next.start_utc)}` : "";
       }
-    };
+      if (box) box.hidden = !show;
+      if (show) render(d, live);
+      timer2 = setTimeout(tick, live ? 5000 : 60000);
+    }
+
+    box && box.querySelectorAll("[data-gap]").forEach((b) => b.addEventListener("click", () => {
+      mode = b.dataset.gap;
+      box.querySelectorAll("[data-gap]").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", x === b); });
+      if (lastData) render(lastData, feedIsLive(lastData));
+    }));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
     tick();
-    setInterval(tick, 30000);
   }
 
   async function init() {
