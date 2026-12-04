@@ -56,6 +56,9 @@
 
         {% if x.status == 'CANCELLED' %}
           <p class="empty">This session was cancelled.</p>
+        {% elif not x.results and S.slug == 'f1' and x.status in ('LIVE', 'FINISHED') %}
+          <div class="of-timing" data-start="{{ x.start_utc }}" data-live="{{ 1 if x.status == 'LIVE' else 0 }}">
+            <p class="empty">Loading {{ 'live timing' if x.status == 'LIVE' else 'results' }} from OpenF1…</p></div>
         {% elif not x.results %}
           <p class="empty">{% if x.status in ('SCHEDULED', 'LIVE') %}Starts <time data-utc="{{ x.start_utc }}" data-fmt="full"></time>.{% else %}Results for this session aren't loaded yet.{% endif %}</p>
         {% else %}
@@ -146,4 +149,4 @@
   </div>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/race.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/race.js"></script><script src="/static/session-timing.js"></script>{% endblock %}

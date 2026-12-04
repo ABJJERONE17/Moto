@@ -200,3 +200,8 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--card-2); 
 .cal-card.is-done .cal-map, .cal-card.is-cancelled .cal-map { opacity: .55; }
 .cal-card:hover .cal-map { opacity: 1; }
 .cal-res { padding-right: 78px; }
+
+/* race weekend: sessions filled from OpenF1 before the stored results arrive */
+.of-note { color: var(--text-2); margin: 4px 0 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.of-table .of-name { font: 400 12px/1 var(--font-body); margin-left: 4px; letter-spacing: 0; }
+.of-table .tt-tyre { gap: 3px; }

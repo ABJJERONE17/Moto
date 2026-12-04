@@ -230,7 +230,13 @@ def _timing(s: dict, drivers: list[dict], feeds: dict, now: float) -> dict:
                        for st in sorted(stints.get(n, []), key=lambda st: st["stint_number"])
                        if (st.get("lap_start") or 1) <= max(lap, 1)],
         })
-    rows.sort(key=lambda r: (r["pos"] or 99, r["best"] or 9e9))
+    if s.get("session_type") == "Practice":
+        # Practice is classified by best lap; OpenF1's position feed doesn't follow it reliably.
+        rows.sort(key=lambda r: r["best"] or 9e9)
+        for i, r in enumerate(rows, 1):
+            r["pos"] = i if r["best"] else None
+    else:
+        rows.sort(key=lambda r: (r["pos"] or 99, r["best"] or 9e9))
 
     code = {r["n"]: r["code"] for r in rows}
     pit_list = sorted((p for ps in pits.values() for p in ps), key=lambda p: p["date"], reverse=True)
@@ -269,7 +275,7 @@ def _cars(drivers: list[dict], loc: list[dict]) -> list[dict]:
 
 
 @router.get("/api/f1/live")
-def f1_live(session_key: int | None = None, at: datetime | None = None):
+def f1_live(session_key: int | None = None, at: datetime | None = None, full: bool = False):
     """Live timing + car positions for the current session.
 
     Outside a session: state "idle" with the final timing of the latest session (if within 7 days).
@@ -297,7 +303,7 @@ def f1_live(session_key: int | None = None, at: datetime | None = None):
     try:
         drivers = _get("/drivers", {"session_key": s["session_key"]}, ttl=300)
         if not running:
-            if not finished or now - end > timedelta(days=7):
+            if not finished or (now - end > timedelta(days=7) and not full):
                 return {"state": "idle", "session": info}
             feeds = _feeds(s["session_key"], live=False, now=now.timestamp())
             return {"state": "idle", "session": info, "timing": _timing(s, drivers, feeds, now.timestamp())}
@@ -313,3 +319,22 @@ def f1_live(session_key: int | None = None, at: datetime | None = None):
         return {"state": "error", "session": info}
     return {"state": "live", "session": info, "cars": _cars(drivers, loc), "timing": timing,
             "replay": bool(at)}
+
+
+@router.get("/api/f1/session-timing")
+def f1_session_timing(start: datetime):
+    """Timing for the OpenF1 session that starts at `start` (UTC): live while it runs, final afterwards.
+
+    Lets the race-weekend page show a session before the scheduled data update stores its results.
+    """
+    start = start.replace(tzinfo=start.tzinfo or timezone.utc)
+    try:
+        sessions = _get("/sessions", {"year": start.year}, ttl=600)
+    except Locked:
+        return {"state": "locked", "has_key": bool(os.environ.get("OPENF1_USERNAME"))}
+    except (URLError, TimeoutError, OSError):
+        return {"state": "error"}
+    best = min(sessions, key=lambda s: abs(_t(s["date_start"]) - start.timestamp()), default=None)
+    if not best or abs(_t(best["date_start"]) - start.timestamp()) > 3 * 3600:
+        return {"state": "none"}
+    return f1_live(session_key=best["session_key"], full=True)
