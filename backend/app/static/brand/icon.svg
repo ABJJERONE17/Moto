@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Paddock">
+  <rect width="64" height="64" rx="14" fill="#0B0B0F"/>
+  <g transform="translate(32 32) scale(.78) translate(-30.8 -32)">
+    <path d="M6 52H11L21 12H16Z" fill="#FFFFFF" opacity=".55"/>
+    <path fill="#E10600" fill-rule="evenodd" d="M15 52H25L29.25 35H40C47 35 53 31.5 55 24.5C57 17.5 53.5 12 46 12H25Z M31.25 27H39.5C42.5 27 45 25.5 45.6 23C46.2 20.5 44.6 19.5 41.8 19.5H33.125Z"/>
+  </g>
+</svg>

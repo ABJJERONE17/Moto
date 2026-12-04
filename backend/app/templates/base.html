@@ -8,6 +8,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ S.name }}{% endblock %} · Paddock</title>
   <meta name="theme-color" content="#0B0B0F">
+  <link rel="icon" href="/static/brand/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/brand/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/static/brand/icon-180.png">
+  <link rel="manifest" href="/static/site.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Paddock">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,7 +35,9 @@
 
 <header class="topbar">
   <a class="brand" href="/" aria-label="Paddock home">
-    <span class="brand-mark"></span><span class="brand-name">PADDOCK</span>
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(1.2 0)">
+      <path d="M6 52H11L21 12H16Z" class="bm-stripe"/>
+      <path fill-rule="evenodd" d="M15 52H25L29.25 35H40C47 35 53 31.5 55 24.5C57 17.5 53.5 12 46 12H25Z M31.25 27H39.5C42.5 27 45 25.5 45.6 23C46.2 20.5 44.6 19.5 41.8 19.5H33.125Z"/></g></svg><span class="brand-name">PADDOCK</span>
   </a>
 
   <nav class="seg" aria-label="Series">
