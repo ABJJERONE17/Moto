@@ -96,10 +96,30 @@ How it fits together:
 - **Vercel** serves the site from `index.py` (the FastAPI app, via Vercel's built-in FastAPI support) and reads
   `backend/data/deploy.db`, a read-only snapshot committed to the repo. Vercel's file system
   is read-only, so the site never writes; it installs only the root `requirements.txt`
-  (FastAPI, Jinja2, SQLAlchemy). No environment variables are needed.
+  (FastAPI, Jinja2, SQLAlchemy). No environment variables are needed for the site to work.
 - **GitHub Actions** (`.github/workflows/update-data.yml`) runs the F1 and MotoGP fetch
   scripts every Monday and Thursday (and on demand from the Actions tab), exports a new
   snapshot and commits it. Each commit makes Vercel redeploy, so the site stays current.
+
+### Track map and live car positions
+
+The dashboard's **Track** card draws the next circuit in white. For F1 it also shows every car as a dot in its
+team colour, labelled with the first three letters of the surname, updating every 3 seconds during a session.
+
+- F1 outlines live in `backend/app/static/tracks/{circuit}.json`, made by `python -m scripts.fetch_tracks`
+  (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits).
+- Car positions come from `GET /api/f1/live`, which relays OpenF1. **OpenF1 only serves data during a session to
+  paying accounts.** To get live dots, add these in Vercel (Project → Settings → Environment Variables), then redeploy:
+
+  | Name | Value |
+  |---|---|
+  | `OPENF1_USERNAME` | your OpenF1 account email |
+  | `OPENF1_PASSWORD` | your OpenF1 account password |
+
+  Without them the map shows the track and a note while a session runs.
+- Replay a past session to see the dots: `/f1?replay=<OpenF1 session_key>&at=<UTC time>&track=<circuit>`,
+  e.g. `/f1?replay=11428&at=2026-11-29T16:30:00Z&track=losail` (Qatar race).
+- MotoGP doesn't publish rider positions, so MotoGP shows the official circuit image only.
 
 After fetching data locally, refresh the snapshot before you commit:
 
@@ -121,6 +141,7 @@ backend/
     queries.py     one query per bento widget + dashboard() aggregate
     main.py        FastAPI app: /{series} page, /api/{series}/dashboard
     api.py         Phase 4 JSON endpoints (events, sessions, standings, h2h)
+    live.py        /api/f1/live: live car positions relayed from OpenF1 (track map)
     templates/     base.html + dashboard, calendar, race, standings, h2h
     static/        app.css/pages.css, core.js (shared), app.js, race.js, standings.js, h2h.js
   scripts/

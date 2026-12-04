@@ -58,6 +58,23 @@
     <!-- rendered by app.js -->
   </section>
 
+  <!-- ===================== TRACK MAP ===================== -->
+  {% if n and n.circuit and (n.circuit.track_url or n.circuit.map_url) %}{% set c = n.circuit %}
+  <section class="card span-12 track-card" id="track-card" aria-labelledby="track-h">
+    <div class="card-head"><h2 id="track-h"><i data-lucide="route"></i>Track · {{ c.name }}</h2>
+      <span class="muted small">{{ c.locality }}{% if c.turns %} · {{ c.turns }} turns{% endif %}</span></div>
+    <div class="track-stage">
+      {% if s.slug == 'f1' and c.track_url %}
+      <svg class="track-svg" role="img" aria-label="Map of {{ c.name }}{% if s.slug == 'f1' %} with live car positions{% endif %}"></svg>
+      {% else %}
+      <img class="track-img" src="{{ c.map_url }}" alt="Map of {{ c.name }}" loading="lazy" onerror="this.closest('.track-card').remove()">
+      {% endif %}
+    </div>
+    <div class="track-legend small" hidden></div>
+    <p class="track-status muted small">{% if s.slug != 'f1' %}MotoGP doesn't publish live rider positions, so this shows the circuit layout.{% endif %}</p>
+  </section>
+  {% endif %}
+
   <!-- ===================== LEADER PODIUM ===================== -->
   <section class="card span-4" aria-labelledby="podium-h">
     <div class="card-head">
@@ -235,4 +252,4 @@
 
 <script id="dashboard-data" type="application/json">{{ data_json|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="/static/app.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script><script src="/static/track.js"></script>{% endblock %}

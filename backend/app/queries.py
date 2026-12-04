@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime, timezone
 from urllib.parse import quote
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
@@ -85,6 +86,9 @@ def entry_map(db: DB, season: Season, category: str) -> dict[int, SeasonEntry]:
     return {e.competitor_id: e for e in rows}
 
 
+TRACKS_DIR = Path(__file__).resolve().parent / "static" / "tracks"
+
+
 def photo_url(url: str | None, size: int = 160) -> str | None:
     """A small head-and-shoulders version of a headshot, sized for avatars.
 
@@ -141,6 +145,9 @@ def next_up(db: DB, season: Season, category: str, now: datetime) -> dict | None
             for s in ev.sessions if s.category == category
         ],
         "circuit": None if not c else {
+            "slug": c.slug, "track_url": f"/static/tracks/{c.slug}.json" if (TRACKS_DIR / f"{c.slug}.json").exists() else None,
+            "map_url": (f"https://wsrv.nl/?url={quote(m, safe='')}&trim=10&w=900&output=png"  # crop the empty margin
+                        if (m := (c.meta or {}).get("map")) else None),
             "name": c.name, "locality": c.locality, "country": c.country, "country_code": c.country_code, "timezone": c.timezone,
             "length_km": c.length_km, "turns": c.turns, "first_held": c.first_held, "lap_record": fmt_ms(c.lap_record_ms),
             "lap_record_holder": c.lap_record_holder, "lap_record_year": c.lap_record_year, "race_laps": race.scheduled_laps if race else None,

@@ -360,3 +360,21 @@ tr.is-fav .pos { color: var(--accent); }
 .gb-note { margin: 12px 0 0; }
 .sched-item.is-cancelled { opacity: .45; text-decoration: line-through; }
 @media (max-width: 760px) { .gapbars li { grid-template-columns: 30px minmax(0, 96px) 1fr 70px; gap: 8px; } }
+
+/* ---------------------------------------------------------------- track map */
+.track-stage { display: grid; place-items: center; min-height: 200px; }
+.track-svg { width: 100%; max-width: 760px; height: auto; max-height: 440px; overflow: visible; }
+.track-line { fill: none; stroke: #FFFFFF; stroke-linejoin: round; stroke-linecap: round; }
+.track-line.under { stroke: rgba(255, 255, 255, .08); }
+.corner { fill: var(--text-3); font-family: var(--font-body); font-weight: 600; }
+.car { transition: transform 2.9s linear; }
+.car circle { stroke: #0B0B0F; stroke-width: calc(1.5px * var(--k, 1)); }
+.car text { fill: #FFFFFF; font-family: var(--font-display); font-weight: 700; letter-spacing: .02em;
+  paint-order: stroke; stroke: #0B0B0F; stroke-width: calc(3px * var(--k, 1)); stroke-linejoin: round; }
+.track-img { width: 100%; max-width: 480px; max-height: 280px; object-fit: contain; filter: brightness(0) invert(1); }
+.track-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin-top: 10px; }
+.tl-item { display: inline-flex; align-items: center; gap: 5px; font: 700 12px/1 var(--font-display); letter-spacing: .03em; color: var(--text-2); }
+.tl-item i { width: 9px; height: 9px; border-radius: 50%; }
+.track-status { text-align: center; margin: 10px 0 0; }
+.track-status .pill { vertical-align: middle; }
+@media (prefers-reduced-motion: reduce) { .car { transition: none; } }

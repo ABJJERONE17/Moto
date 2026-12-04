@@ -12,7 +12,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DB
 
-from . import api, queries
+from . import api, live, queries
 from .db import READ_ONLY, SessionLocal, get_db, init_db
 from .models import Event, Season, Series, Session
 
@@ -50,6 +50,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Paddock — F1 & MotoGP", lifespan=lifespan)
+app.include_router(live.router)  # before api.router, whose /api/{series}/... paths would shadow it
 app.include_router(api.router)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=APP_DIR / "templates")
