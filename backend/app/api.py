@@ -101,7 +101,8 @@ def _event_head(ev: Event) -> dict:
             "start_date": ev.start_date.isoformat(), "end_date": ev.end_date.isoformat(), "status": ev.status.value,
             "is_sprint_weekend": ev.is_sprint_weekend,
             "circuit": None if not c else {"name": c.name, "locality": c.locality, "country": c.country,
-                                           "country_code": c.country_code}}
+                                           "country_code": c.country_code, "slug": c.slug,
+                                           "outline": q.track_outline(c.slug), "map_url": q.map_url(c)}}
 
 
 def _result_time(r: Result, stype: SessionType) -> str | None:

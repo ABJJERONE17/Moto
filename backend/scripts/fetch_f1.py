@@ -613,6 +613,8 @@ def main() -> None:
     ap.add_argument("--laps", choices=["race", "all", "none"], default="race",
                     help="lap data for race/sprint/quali (default), every session, or none")
     ap.add_argument("--force", action="store_true", help="re-fetch even if cached")
+    ap.add_argument("--calendar-only", action="store_true",
+                    help="only sync the season's calendar (e.g. next year's, before any race)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
 
@@ -622,10 +624,22 @@ def main() -> None:
     with SessionLocal() as db:
         print(f"F1 {a.year}: calendar")
         series, season = ensure_season(db, a.year)
-        events = sync_calendar(db, fastf1, ergast, season)
+        try:
+            events = sync_calendar(db, fastf1, ergast, season)
+        except Exception as e:  # schedule not published yet
+            events = []
+            log.warning("calendar %s unavailable: %s", a.year, e)
+        if not events:
+            db.rollback()
+            print(f"  no {a.year} calendar published yet")
+            return
         season.total_rounds = len(events)
         db.commit()
         print(f"  {len(events)} rounds, {sum(e.status == EventStatus.COMPLETED for e in events)} completed")
+        if a.calendar_only:
+            record_fetch(db, "fastf1", f"f1:{a.year}:calendar")
+            db.commit()
+            return
 
         finished = [e for e in events if any(s.status == SessionStatus.FINISHED for s in e.sessions)]
         if a.all:

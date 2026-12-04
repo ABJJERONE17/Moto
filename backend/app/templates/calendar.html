@@ -32,6 +32,11 @@
           {% elif state == 'cancelled' %}<span class="pill">Race cancelled</span>
           {% elif e.is_sprint_weekend and S.slug == 'f1' %}<span class="pill">Sprint</span>{% endif %}
         </div>
+        {% if e.circuit and e.circuit.outline %}{% set o = e.circuit.outline %}
+        <svg class="cal-map" viewBox="0 0 {{ o.w }} {{ o.h }}" aria-hidden="true"><path d="{{ o.d }}"/></svg>
+        {% elif e.circuit and e.circuit.map_url %}
+        <img class="cal-map cal-map-img" src="{{ e.circuit.map_url }}" alt="" loading="lazy" onerror="this.remove()">
+        {% endif %}
         <h2 class="cal-name">{{ e.name }}</h2>
         <div class="muted small cal-venue">{% if e.circuit %}{{ [e.circuit.name, e.circuit.locality]|select|join(' · ') }}{% endif %}</div>
         <div class="cal-res">

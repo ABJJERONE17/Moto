@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime, timezone
 from urllib.parse import quote
+import json
+import math
+from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -89,6 +92,30 @@ def entry_map(db: DB, season: Season, category: str) -> dict[int, SeasonEntry]:
 TRACKS_DIR = Path(__file__).resolve().parent / "static" / "tracks"
 
 
+def map_url(c) -> str | None:
+    """MotoGP's official circuit image (white on transparent), margin trimmed via wsrv.nl."""
+    m = (c.meta or {}).get("map") if c else None
+    return f"https://wsrv.nl/?url={quote(m, safe='')}&trim=10&w=300&output=png" if m else None
+
+
+@lru_cache(maxsize=256)
+def track_outline(slug: str) -> dict | None:
+    """A small SVG path of an F1 circuit (same rotation as the live map), fitted in a 100-unit box."""
+    f = TRACKS_DIR / f"{slug}.json"
+    if not f.exists():
+        return None
+    t = json.loads(f.read_text(encoding="utf-8"))
+    a = math.radians(t.get("rotation") or 0)
+    cos, sin = math.cos(a), math.sin(a)
+    pts = [(x * cos - y * sin, -(x * sin + y * cos)) for x, y in t["points"]]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    pad, size = 6, 100
+    k = (size - 2 * pad) / max(max(xs) - min(xs), max(ys) - min(ys))
+    step = max(1, len(pts) // 160)  # ~160 points is plenty at thumbnail size
+    path = "M" + "L".join(f"{(x - min(xs)) * k + pad:.1f},{(y - min(ys)) * k + pad:.1f}" for x, y in pts[::step]) + "Z"
+    return {"d": path, "w": round((max(xs) - min(xs)) * k + 2 * pad, 1), "h": round((max(ys) - min(ys)) * k + 2 * pad, 1)}
+
+
 def photo_url(url: str | None, size: int = 160) -> str | None:
     """A small head-and-shoulders version of a headshot, sized for avatars.
 
@@ -146,8 +173,7 @@ def next_up(db: DB, season: Season, category: str, now: datetime) -> dict | None
         ],
         "circuit": None if not c else {
             "slug": c.slug, "track_url": f"/static/tracks/{c.slug}.json" if (TRACKS_DIR / f"{c.slug}.json").exists() else None,
-            "map_url": (f"https://wsrv.nl/?url={quote(m, safe='')}&trim=10&w=900&output=png"  # crop the empty margin
-                        if (m := (c.meta or {}).get("map")) else None),
+            "map_url": (map_url(c) or "").replace("&w=300", "&w=900") or None,
             "name": c.name, "locality": c.locality, "country": c.country, "country_code": c.country_code, "timezone": c.timezone,
             "length_km": c.length_km, "turns": c.turns, "first_held": c.first_held, "lap_record": fmt_ms(c.lap_record_ms),
             "lap_record_holder": c.lap_record_holder, "lap_record_year": c.lap_record_year, "race_laps": race.scheduled_laps if race else None,

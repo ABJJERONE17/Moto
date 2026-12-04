@@ -117,57 +117,62 @@ def main() -> None:
 
     with SessionLocal() as db:
         q = select(Season).join(Series).where(Series.slug == "f1")
-        season = db.scalar(q.where(Season.year == args.year) if args.year else q.order_by(Season.year.desc()))
-        if not season:
+        seasons = db.scalars(q.where(Season.year == args.year) if args.year else q.order_by(Season.year)).all()
+        if not seasons:
             sys.exit("No F1 season in the database: run fetch_f1 first")
-        events = db.scalars(select(Event).where(Event.season_id == season.id).order_by(Event.round)).all()
-        meetings = [m for m in openf1.get("/meetings", year=season.year) if "test" not in (m.get("meeting_name") or "").lower()]
-
         done = skipped = 0
-        for ev in events:
-            c = ev.circuit
-            if not c:
-                continue
-            path = OUT / f"{c.slug}.json"
-            if path.exists() and not args.force:
-                existing = json.loads(path.read_text(encoding="utf-8"))
-                if "sectors" not in existing:  # outlines saved before sector support
-                    if sectors_for(openf1, existing):
-                        path.write_text(json.dumps(existing, separators=(",", ":")), encoding="utf-8")
-                        log.info("R%s %s: sectors %s", ev.round, ev.name, existing["sectors"])
-                        done += 1
-                        continue
-                skipped += 1
-                continue
-            # Same weekend = meeting start within 4 days of the event's dates.
-            meeting = next((m for m in meetings
-                            if abs(date.fromisoformat(m["date_start"][:10]) - ev.start_date) <= timedelta(days=4)), None)
-            if not meeting:
-                log.warning("R%s %s: no OpenF1 meeting found", ev.round, ev.name)
-                continue
-            key = meeting["circuit_key"]
-            data = None
-            for year in (season.year, season.year - 1, season.year - 2):
-                data = mv.get(f"/circuits/{key}/{year}")
-                if data and data.get("x"):
-                    break
-            if not data or not data.get("x"):
-                data = outline_from_positions(openf1, meeting["meeting_key"])
-            if not data or not data.get("x"):
-                log.warning("R%s %s: no outline for circuit_key %s", ev.round, ev.name, key)
-                continue
-            out = {
-                "circuit": c.slug, "circuit_key": key, "name": data.get("circuitName") or c.name,
-                "rotation": data.get("rotation") or 0,
-                "points": thin(data["x"], data["y"]),
-                "corners": [{"n": t["number"], "x": round(t["trackPosition"]["x"]), "y": round(t["trackPosition"]["y"])}
-                            for t in data.get("corners") or []],
-            }
-            sectors_for(openf1, out)
-            path.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
-            log.info("R%s %s -> %s (%d points)", ev.round, ev.name, path.name, len(out["points"]))
-            done += 1
+        for season in seasons:  # every season's calendar, so past and future years get maps too
+            done, skipped = sync_season(db, openf1, mv, season, args.force, done, skipped)
     print(f"Track outlines: {done} written, {skipped} already present -> {OUT}")
+
+
+def sync_season(db, openf1: HttpSource, mv: HttpSource, season, force: bool, done: int, skipped: int) -> tuple[int, int]:
+    events = db.scalars(select(Event).where(Event.season_id == season.id).order_by(Event.round)).all()
+    meetings = [m for m in openf1.get("/meetings", year=season.year) if "test" not in (m.get("meeting_name") or "").lower()]
+    for ev in events:
+        c = ev.circuit
+        if not c:
+            continue
+        path = OUT / f"{c.slug}.json"
+        if path.exists() and not force:
+            existing = json.loads(path.read_text(encoding="utf-8"))
+            if "sectors" not in existing:  # outlines saved before sector support
+                if sectors_for(openf1, existing):
+                    path.write_text(json.dumps(existing, separators=(",", ":")), encoding="utf-8")
+                    log.info("R%s %s: sectors %s", ev.round, ev.name, existing["sectors"])
+                    done += 1
+                    continue
+            skipped += 1
+            continue
+        # Same weekend = meeting start within 4 days of the event's dates.
+        meeting = next((m for m in meetings
+                        if abs(date.fromisoformat(m["date_start"][:10]) - ev.start_date) <= timedelta(days=4)), None)
+        if not meeting:
+            log.warning("R%s %s: no OpenF1 meeting found", ev.round, ev.name)
+            continue
+        key = meeting["circuit_key"]
+        data = None
+        for year in (season.year, season.year - 1, season.year - 2):
+            data = mv.get(f"/circuits/{key}/{year}")
+            if data and data.get("x"):
+                break
+        if not data or not data.get("x"):
+            data = outline_from_positions(openf1, meeting["meeting_key"])
+        if not data or not data.get("x"):
+            log.warning("R%s %s: no outline for circuit_key %s", ev.round, ev.name, key)
+            continue
+        out = {
+            "circuit": c.slug, "circuit_key": key, "name": data.get("circuitName") or c.name,
+            "rotation": data.get("rotation") or 0,
+            "points": thin(data["x"], data["y"]),
+            "corners": [{"n": t["number"], "x": round(t["trackPosition"]["x"]), "y": round(t["trackPosition"]["y"])}
+                        for t in data.get("corners") or []],
+        }
+        sectors_for(openf1, out)
+        path.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+        log.info("R%s %s -> %s (%d points)", ev.round, ev.name, path.name, len(out["points"]))
+        done += 1
+    return done, skipped
 
 
 if __name__ == "__main__":

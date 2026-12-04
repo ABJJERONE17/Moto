@@ -191,3 +191,12 @@ code { font: 12px ui-monospace, Consolas, monospace; background: var(--card-2); 
   .sel select { max-width: 160px; }
 }
 .pill { white-space: nowrap; }
+
+/* calendar: small white circuit outline in each card's bottom-right corner */
+.cal-card { position: relative; }
+.cal-map { position: absolute; right: 14px; bottom: 14px; width: 72px; height: 58px; pointer-events: none; opacity: .9; }
+.cal-map path { fill: none; stroke: #FFFFFF; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
+.cal-map-img { object-fit: contain; filter: brightness(0) invert(1); }
+.cal-card.is-done .cal-map, .cal-card.is-cancelled .cal-map { opacity: .55; }
+.cal-card:hover .cal-map { opacity: 1; }
+.cal-res { padding-right: 78px; }
