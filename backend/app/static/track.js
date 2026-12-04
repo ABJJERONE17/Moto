@@ -1,19 +1,21 @@
-/* Track map card: white circuit outline + live car dots (F1, via /api/f1/live). */
+/* F1 live module: track map (white outline + car dots) and the live timing tower, both fed by /api/f1/live. */
 (function () {
   const card = document.getElementById("track-card");
-  if (!card) return;
+  const tcard = document.getElementById("timing-card");
+  if (!card && !tcard) return;
   const D = JSON.parse(document.getElementById("dashboard-data").textContent);
+  if (D.series.slug !== "f1") return;                    // MotoGP: static circuit image only
   const n = D.next || {};
   const circuit = n.circuit || {};
-  const svg = card.querySelector("svg.track-svg");
-  const statusEl = card.querySelector(".track-status");
-  const legendEl = card.querySelector(".track-legend");
+  const svg = card && card.querySelector("svg.track-svg");
+  const statusEl = card && card.querySelector(".track-status");
   const NS = "http://www.w3.org/2000/svg";
   const SIZE = 1000, PAD = 60;          // normalised drawing box (viewBox units)
   const POLL_MS = 3000;
-  let track = null, project = null, timer = null;
+  let track = null, project = null, timer = null, last = null;
+  let gapMode = "int";
   const dots = new Map();                // driver number -> <g>
-  // Replay a past session through the same code path: /f1?replay=<openf1 session_key>&at=<UTC ISO time>
+  // Replay a past session through the same code path: /f1?replay=<openf1 session_key>&at=<UTC ISO time>&track=<circuit>
   const qs = new URLSearchParams(location.search);
   const replay = qs.get("replay") && qs.get("at") ? { key: qs.get("replay"), t0: Date.parse(qs.get("at")), wall0: Date.now() } : null;
 
@@ -25,12 +27,24 @@
   };
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmtTime = (iso) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+  /* 87.643 -> "1:27.643" */
+  function lapTime(s) {
+    if (s == null) return "—";
+    const m = Math.floor(s / 60), r = s - m * 60;
+    return m ? `${m}:${r.toFixed(3).padStart(6, "0")}` : r.toFixed(3);
+  }
+  /* 2.156 -> "+2.156"; "+1 LAP" stays as is. */
+  const gapTxt = (g) => g == null ? "" : typeof g === "number" ? `+${g.toFixed(3)}` : esc(g);
 
   function setStatus(html, live) {
+    if (!statusEl) return;
     statusEl.innerHTML = html;
     card.classList.toggle("is-live", !!live);
   }
 
+  /* ------------------------------------------------------------ track map */
   /* Rotate OpenF1/MultiViewer x,y by the circuit's rotation, flip y for screen, fit into SIZE x h. */
   function buildProjection(points, rotation) {
     const a = (rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
@@ -44,8 +58,9 @@
   }
 
   /* Keep dots and labels a constant on-screen size whatever the card width. */
-  function unit() { return project ? project.w / Math.max(1, svg.clientWidth) : 1; }
+  function unit() { return project && svg ? project.w / Math.max(1, svg.clientWidth) : 1; }
   function resize() {
+    if (!svg) return;
     const k = unit();
     svg.style.setProperty("--k", k);
     svg.querySelectorAll(".car circle").forEach((c) => c.setAttribute("r", 7 * k));
@@ -72,6 +87,7 @@
   }
 
   function drawCars(cars) {
+    if (!project) return;
     const layer = svg.querySelector("g.cars");
     const seen = new Set();
     const k = unit();
@@ -80,11 +96,10 @@
       let g = dots.get(car.n);
       if (!g) {
         g = el("g", { class: "car" }, layer);
-        const title = el("title", {}, g);
+        el("title", {}, g).textContent = car.name || car.code;
         el("circle", { r: 7 * k }, g);
         el("text", { x: 10 * k, y: 4.5 * k, "font-size": 13 * k }, g);
         dots.set(car.n, g);
-        title.textContent = car.name || car.code;
       }
       g.querySelector("circle").setAttribute("fill", car.color);
       g.querySelector("text").textContent = car.code;
@@ -92,15 +107,80 @@
       g.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
     for (const [num, g] of dots) if (!seen.has(num)) { g.remove(); dots.delete(num); }
-    legendEl.innerHTML = cars.map((c) => `<span class="tl-item" title="${esc(c.name)}"><i style="background:${esc(c.color)}"></i>${esc(c.code)}</span>`).join("");
-    legendEl.hidden = !cars.length;
+  }
+  function clearCars() { dots.forEach((g) => g.remove()); dots.clear(); }
+
+  /* ------------------------------------------------------------ timing tower */
+  const TYRE = { SOFT: "S", MEDIUM: "M", HARD: "H", INTERMEDIATE: "I", WET: "W" };
+  const FLAG = { YELLOW: ["Yellow flag", "flag-yellow"], SC: ["Safety car", "flag-yellow"], VSC: ["Virtual safety car", "flag-yellow"],
+                 SC_ENDING: ["Safety car in this lap", "flag-yellow"], RED: ["Red flag", "flag-red"], CHEQUERED: ["Chequered flag", "flag-chq"] };
+
+  function renderTiming(data) {
+    if (!tcard) return;
+    const t = data && data.timing;
+    const $ = (s) => tcard.querySelector(s);
+    const meta = $(".timing-meta"), flag = $(".timing-flag"), empty = $(".timing-empty");
+    const table = $("table.timing"), wx = $(".timing-wx"), rc = $("details.rc"), mode = $(".timing-mode");
+    const show = !!(t && t.rows && t.rows.length);
+    table.hidden = !show; mode.hidden = !(show && t.type === "Race"); wx.hidden = !(show && t.weather); rc.hidden = !(show && t.messages.length);
+    flag.hidden = true;
+    if (!show) {
+      meta.innerHTML = "";
+      empty.hidden = false;
+      empty.textContent = data && data.state === "locked"
+        ? `${data.session ? data.session.name + " is running. " : ""}OpenF1 shares timing during a session only with account holders${data.has_key ? " (the configured login was refused)" : ""}. Full timing appears here once it ends.`
+        : "Live timing appears here during every F1 session: practice, qualifying, sprint and race.";
+      return;
+    }
+    empty.hidden = true;
+    const s = data.session, live = data.state === "live";
+    const tag = live ? (data.replay ? `<span class="pill">Replay</span>` : `<span class="pill pill-live"><span class="dot"></span>Live</span>`)
+                     : `<span class="pill">Final</span>`;
+    const laps = t.type === "Race" && t.lap ? ` · Lap <b class="num">${t.lap}</b>${s.name === "Race" && circuit.race_laps ? `<span class="muted">/${circuit.race_laps}</span>` : ""}` : "";
+    meta.innerHTML = `${tag} <b>${esc(s.name)}</b> <span class="muted">· ${esc(s.country || s.circuit || "")}</span>${laps}`;
+    if (FLAG[t.status] && (live || t.status === "CHEQUERED")) {
+      flag.hidden = false; flag.className = `timing-flag ${FLAG[t.status][1]}`; flag.textContent = FLAG[t.status][0];
+    }
+
+    const race = t.type === "Race";
+    $("thead").innerHTML = race
+      ? `<tr><th class="num">Pos</th><th>Driver</th><th class="num">${gapMode === "int" ? "Interval" : "Leader"}</th><th class="num">Last lap</th><th class="hide-xs">Sectors</th><th>Tyre</th><th class="num hide-xs">Pit</th></tr>`
+      : `<tr><th class="num">Pos</th><th>Driver</th><th class="num">Best</th><th class="num">Gap</th><th class="hide-xs">Sectors</th><th>Tyre</th><th class="num hide-xs">Laps</th></tr>`;
+    $("tbody").innerHTML = t.rows.map((r, i) => {
+      const moved = race && r.start && r.pos ? r.start - r.pos : 0;
+      const delta = moved ? `<span class="pd ${moved > 0 ? "up" : "down"}">${moved > 0 ? "▲" : "▼"}${Math.abs(moved)}</span>` : "";
+      const sectors = `<span class="sectors">${(r.sectors || []).map((x) => `<i class="sec ${x.c ? "sec-" + x.c : ""}" title="${x.t != null ? x.t.toFixed(3) + " s" : "—"}"></i>`).join("")}</span>`;
+      const tyre = r.tyre ? `<span class="tyre tyre-${esc(r.tyre.toLowerCase())}" title="${esc(r.tyre.toLowerCase())}">${TYRE[r.tyre] || "?"}</span><span class="muted num small">${r.tyre_age ?? ""}</span>` : "";
+      const who = `<span class="tt-bar" style="background:${esc(r.color)}"></span><b>${esc(r.code)}</b>${r.in_pit ? '<span class="pit-tag">PIT</span>' : ""}`;
+      const pos = `<td class="num tt-pos">${r.pos ?? i + 1}${delta}</td>`;
+      const lead = i === 0;
+      if (race) {
+        const g = lead ? `<span class="muted">Leader</span>` : gapTxt(gapMode === "int" ? r.int : r.gap);
+        const lastCls = r.fastest && r.last === r.best ? "t-purple" : r.last_pb ? "t-green" : "";
+        return `<tr title="${esc(r.name)} · ${esc(r.team)}">${pos}<td class="tt-who">${who}</td><td class="num">${g}</td>
+          <td class="num ${lastCls}">${lapTime(r.last)}</td><td class="hide-xs">${sectors}</td><td class="tt-tyre">${tyre}</td><td class="num hide-xs">${r.pits || ""}</td></tr>`;
+      }
+      return `<tr title="${esc(r.name)} · ${esc(r.team)}">${pos}<td class="tt-who">${who}</td><td class="num ${r.fastest ? "t-purple" : ""}">${lapTime(r.best)}</td>
+        <td class="num">${lead ? "" : gapTxt(r.gap)}</td><td class="hide-xs">${sectors}</td><td class="tt-tyre">${tyre}</td><td class="num hide-xs">${r.lap || ""}</td></tr>`;
+    }).join("");
+
+    if (t.weather) {
+      const w = t.weather;
+      wx.innerHTML = [["Air", w.air != null ? `${w.air.toFixed(0)}°` : "—"], ["Track", w.track != null ? `${w.track.toFixed(0)}°` : "—"],
+                      ["Humidity", w.humidity != null ? `${w.humidity.toFixed(0)}%` : "—"], ["Wind", w.wind != null ? `${w.wind.toFixed(1)} m/s` : "—"],
+                      ["Rain", w.rain ? "Yes" : "No"]].map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("");
+    }
+    $(".rc-list").innerHTML = t.messages.map((m) =>
+      `<li class="${m.flag ? "rc-flag rc-" + esc(String(m.flag).toLowerCase().replace(/\s+/g, "-")) : ""}"><time class="num muted">${clock(m.date)}${m.lap ? ` · L${m.lap}` : ""}</time><span>${esc(m.text)}</span></li>`).join("");
   }
 
-  function clearCars() {
-    dots.forEach((g) => g.remove()); dots.clear();
-    legendEl.innerHTML = ""; legendEl.hidden = true;
-  }
+  tcard && tcard.querySelectorAll("[data-gap]").forEach((b) => b.addEventListener("click", () => {
+    gapMode = b.dataset.gap;
+    tcard.querySelectorAll("[data-gap]").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", x === b); });
+    renderTiming(last);
+  }));
 
+  /* ------------------------------------------------------------ polling */
   /* Is any session of this weekend running (with a little slack either side)? */
   function sessionWindow() {
     const now = Date.now();
@@ -113,56 +193,47 @@
     return { next, done: !next && sched.length };
   }
 
-  function idleStatus() {
-    const w = sessionWindow();
-    if (w.next) setStatus(`Next: <b>${esc(w.next.name)}</b> · ${fmtTime(w.next.start_utc)}. Cars appear here live once it starts.`);
-    else if (w.done) setStatus("Weekend complete.");
-    else setStatus("");
-    return w;
-  }
-
   async function poll() {
     clearTimeout(timer);
     const w = replay ? { live: { name: "Replay" } } : sessionWindow();
-    if (!w.live) {
-      clearCars(); idleStatus();
-      // Wake up when the next session's window opens (if it's within a day).
-      if (w.next) {
-        const wait = Date.parse(w.next.start_utc) - 5 * 60e3 - Date.now();
-        if (wait < 864e5) timer = setTimeout(poll, Math.max(wait, 1000));
-      }
-      return;
-    }
-    try {
-      const url = replay ? `/api/f1/live?session_key=${encodeURIComponent(replay.key)}&at=${new Date(replay.t0 + Date.now() - replay.wall0).toISOString()}`
-                         : "/api/f1/live";
-      const r = await fetch(url, { cache: "no-store" });
-      const data = await r.json();
-      if (data.state === "live" && (replay || !track.circuit_key || data.session.circuit_key === track.circuit_key)) {
-        drawCars(data.cars);
-        setStatus(`<span class="pill pill-live"><span class="dot"></span>Live</span> <b>${esc(data.session.name)}</b> · ${data.cars.length} cars on track`, true);
+    const url = replay ? `/api/f1/live?session_key=${encodeURIComponent(replay.key)}&at=${new Date(replay.t0 + Date.now() - replay.wall0).toISOString()}`
+                       : "/api/f1/live";
+    let data = null;
+    try { data = await (await fetch(url, { cache: "no-store" })).json(); } catch (e) { data = { state: "error" }; }
+    last = data;
+    renderTiming(data);
+
+    if (w.live) {
+      if (data.state === "live" && (replay || !track || !track.circuit_key || data.session.circuit_key === track.circuit_key)) {
+        drawCars(data.cars || []);
+        setStatus(`<span class="pill pill-live"><span class="dot"></span>${replay ? "Replay" : "Live"}</span> <b>${esc(data.session.name)}</b> · ${(data.cars || []).length} cars on track`, true);
       } else if (data.state === "locked") {
         clearCars();
-        setStatus(`<b>${esc(w.live.name)}</b> is running, but OpenF1 only shares live car positions with account holders` +
-          (data.has_key ? " (the configured OpenF1 login was refused)." : ". Positions appear here once the session is over."));
+        setStatus(`<b>${esc(w.live.name)}</b> is running, but OpenF1 only shares live car positions with account holders. Positions appear once it's over.`);
       } else {
         clearCars();
-        setStatus(`<b>${esc(w.live.name)}</b> · waiting for live positions…`);
+        setStatus(`<b>${esc(w.live.name)}</b> · ${data.state === "error" ? "live data unavailable right now" : "waiting for live positions…"}`);
       }
-    } catch (e) {
-      setStatus(`<b>${esc(w.live.name)}</b> · live positions unavailable right now.`);
+      timer = setTimeout(poll, document.hidden ? 15000 : POLL_MS);
+      return;
     }
-    timer = setTimeout(poll, document.hidden ? 15000 : POLL_MS);
+    clearCars();
+    if (w.next) setStatus(`Next: <b>${esc(w.next.name)}</b> · ${fmtTime(w.next.start_utc)}. Cars appear here live once it starts.`);
+    else setStatus(w.done ? "Weekend complete." : "");
+    // Sleep until the next session's window opens (re-check at least every 10 minutes).
+    const wait = w.next ? Date.parse(w.next.start_utc) - 5 * 60e3 - Date.now() : 6e5;
+    timer = setTimeout(poll, Math.min(Math.max(wait, 1000), 6e5));
   }
 
   async function init() {
-    if (D.series.slug !== "f1" || !circuit.track_url) return;   // MotoGP: static image in the template
-    const url = replay && /^[a-z0-9-]+$/.test(qs.get("track") || "") ? `/static/tracks/${qs.get("track")}.json` : circuit.track_url;
-    try {
-      track = await (await fetch(url)).json();
-    } catch (e) { setStatus("Track map unavailable."); return; }
-    drawTrack();
-    new ResizeObserver(resize).observe(svg);
+    if (svg && circuit.track_url) {
+      const url = replay && /^[a-z0-9-]+$/.test(qs.get("track") || "") ? `/static/tracks/${qs.get("track")}.json` : circuit.track_url;
+      try {
+        track = await (await fetch(url)).json();
+        drawTrack();
+        new ResizeObserver(resize).observe(svg);
+      } catch (e) { setStatus("Track map unavailable."); }
+    }
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
     poll();
   }

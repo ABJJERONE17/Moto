@@ -60,7 +60,8 @@
 
   <!-- ===================== TRACK MAP ===================== -->
   {% if n and n.circuit and (n.circuit.track_url or n.circuit.map_url) %}{% set c = n.circuit %}
-  <section class="card span-12 track-card" id="track-card" aria-labelledby="track-h">
+  {% set f1_map = s.slug == 'f1' and c.track_url %}
+  <section class="card {{ 'span-7' if f1_map else 'span-12' }} track-card" id="track-card" aria-labelledby="track-h">
     <div class="card-head"><h2 id="track-h"><i data-lucide="route"></i>Track · {{ c.name }}</h2>
       <span class="muted small">{{ c.locality }}{% if c.turns %} · {{ c.turns }} turns{% endif %}</span></div>
     <div class="track-stage">
@@ -70,8 +71,24 @@
       <img class="track-img" src="{{ c.map_url }}" alt="Map of {{ c.name }}" loading="lazy" onerror="this.closest('.track-card').remove()">
       {% endif %}
     </div>
-    <div class="track-legend small" hidden></div>
-    <p class="track-status muted small">{% if s.slug != 'f1' %}MotoGP doesn't publish live rider positions, so this shows the circuit layout.{% endif %}</p>
+    <p class="track-status muted small">{% if s.slug != 'f1' %}MotoGP doesn't publish live rider positions or timing, so this shows the circuit layout. Results appear after each session.{% endif %}</p>
+  </section>
+  {% endif %}
+
+  <!-- ===================== LIVE TIMING (F1) ===================== -->
+  {% if s.slug == 'f1' and n %}
+  <section class="card {{ 'span-5' if (n.circuit and n.circuit.track_url) else 'span-12' }} timing-card" id="timing-card" aria-labelledby="timing-h">
+    <div class="card-head"><h2 id="timing-h"><i data-lucide="timer"></i>Live timing</h2>
+      <div class="tabs timing-mode" role="tablist" aria-label="Gap shown" hidden>
+        <button role="tab" class="tab is-active" data-gap="int" aria-selected="true">Interval</button>
+        <button role="tab" class="tab" data-gap="gap" aria-selected="false">Leader</button>
+      </div></div>
+    <div class="timing-meta"></div>
+    <div class="timing-flag" hidden></div>
+    <div class="timing-wrap"><table class="timing"><thead></thead><tbody></tbody></table></div>
+    <p class="timing-empty muted small">Live timing appears here during every F1 session: practice, qualifying, sprint and race.</p>
+    <dl class="timing-wx" hidden></dl>
+    <details class="rc" open hidden><summary><i data-lucide="radio"></i>Race control</summary><ol class="rc-list"></ol></details>
   </section>
   {% endif %}
 

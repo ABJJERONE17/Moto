@@ -101,10 +101,16 @@ How it fits together:
   scripts every Monday and Thursday (and on demand from the Actions tab), exports a new
   snapshot and commits it. Each commit makes Vercel redeploy, so the site stays current.
 
-### Track map and live car positions
+### Track map, live car positions and live timing
 
 The dashboard's **Track** card draws the next circuit in white. For F1 it also shows every car as a dot in its
 team colour, labelled with the first three letters of the surname, updating every 3 seconds during a session.
+
+Beside it, the F1 **Live timing** card (every session: practice, qualifying, sprint, race) shows the running order
+with places gained/lost, interval or gap to the leader, last and best laps (purple = fastest, green = personal best),
+sector bars, current tyre and age, pit stops and an in-pit marker, plus the track status (yellow, SC, VSC, red,
+chequered), the lap counter, live weather and race-control messages. Between sessions it shows the final timing
+of the latest session for 7 days.
 
 - F1 outlines live in `backend/app/static/tracks/{circuit}.json`, made by `python -m scripts.fetch_tracks`
   (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits).
@@ -141,7 +147,7 @@ backend/
     queries.py     one query per bento widget + dashboard() aggregate
     main.py        FastAPI app: /{series} page, /api/{series}/dashboard
     api.py         Phase 4 JSON endpoints (events, sessions, standings, h2h)
-    live.py        /api/f1/live: live car positions relayed from OpenF1 (track map)
+    live.py        /api/f1/live: live car positions + timing relayed from OpenF1
     templates/     base.html + dashboard, calendar, race, standings, h2h
     static/        app.css/pages.css, core.js (shared), app.js, race.js, standings.js, h2h.js
   scripts/
