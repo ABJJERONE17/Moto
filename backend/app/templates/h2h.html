@@ -3,7 +3,7 @@
 {% macro res(x, tag) %}{% set pos = x.get(tag) %}{% set st = x.get(tag ~ '_status') %}{% if pos %}P{{ pos }}{% elif st %}{{ st }}{% else %}—{% endif %}{% endmacro %}
 {% macro side(c, key) %}
   <div class="h2h-side side-{{ key }}" style="--team: {{ c.team.color if c.team else 'var(--text-3)' }}">
-    {% if c.headshot_url %}<img class="h2h-photo" src="{{ c.headshot_url }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
+    {% if c.photo %}<img class="h2h-photo" src="{{ c.photo }}" alt="" loading="lazy" onerror="this.remove()">{% endif %}
     <div class="h2h-id">
       <span class="h2h-key" aria-hidden="true"></span>
       <div class="h2h-num num">{{ c.number or '' }}</div>

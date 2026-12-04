@@ -218,7 +218,10 @@
       const t = isD ? r.competitor.team : r.team;
       const who = isD ? r.competitor.last_name : t.short_name;
       const sub = isD ? t.short_name : `${r.wins} win${r.wins === 1 ? "" : "s"}`;
-      return `<div class="pod pod-${r.position}" style="--team:${t.color}">
+      const c = r.competitor;
+      const face = !isD ? "" : `<div class="pod-face" aria-hidden="true">${
+        c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}<span class="num">${esc(c.number ?? c.code ?? "")}</span></div>`;
+      return `<div class="pod pod-${r.position}" style="--team:${t.color}">${face}
         <div class="pod-who">${esc(who)}</div><div class="pod-sub">${esc(sub)}</div>
         <div class="pod-block"><span class="p">${r.position}</span><span class="pts num">${fmtPts(r.points)} pts</span></div></div>`;
     }).join("");

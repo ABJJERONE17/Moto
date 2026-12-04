@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DB
@@ -84,10 +85,24 @@ def entry_map(db: DB, season: Season, category: str) -> dict[int, SeasonEntry]:
     return {e.competitor_id: e for e in rows}
 
 
+def photo_url(url: str | None, size: int = 160) -> str | None:
+    """A small head-and-shoulders version of a headshot, sized for avatars.
+
+    F1 headshots are already small squares. MotoGP's are full-body 1920x2884 PNGs (~3.6 MB), so they go
+    through the free wsrv.nl image proxy: crop the top-centre square (the head), resize, convert to WebP.
+    """
+    if not url:
+        return None
+    if "photos.motogp.com" in url:
+        return f"https://wsrv.nl/?url={quote(url, safe='')}&cx=460&cy=0&cw=1000&ch=1000&precrop&w={size}&h={size}&output=webp"
+    return url
+
+
 def _comp_dict(e: SeasonEntry) -> dict:
     c = e.competitor
     return {"id": c.id, "slug": c.slug, "first_name": c.first_name, "last_name": c.last_name, "code": c.code,
-            "number": e.number, "country_code": c.country_code, "nationality": c.nationality, "team": _team_dict(e.team)}
+            "number": e.number, "country_code": c.country_code, "nationality": c.nationality,
+            "photo": photo_url(c.headshot_url), "team": _team_dict(e.team)}
 
 
 # --------------------------------------------------------------------------- #

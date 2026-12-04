@@ -183,8 +183,14 @@ a { color: inherit; }
 .fav-empty h3 { margin: 0; font: 800 30px/1 var(--font-display); text-transform: uppercase; font-style: italic; }
 
 /* ---------------------------------------------------------------- podium */
-.podium { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 8px; min-height: 196px; }
+.podium { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: end; gap: 8px; min-height: 268px; }
 .pod { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+.pod-face { position: relative; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--team) 30%, var(--card-2)); box-shadow: 0 0 0 2px var(--team); margin-bottom: 2px; }
+.pod-1 .pod-face { width: 68px; height: 68px; }
+.pod-face span { font: 800 18px/1 var(--font-display); color: var(--text-2); }
+.pod-face img + span { display: none; }  /* number only when there is no photo */
+.pod-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .pod-who { font: 700 16px/1.1 var(--font-display); text-transform: uppercase; }
 .pod-sub { font-size: 11px; color: var(--text-3); }
 .pod-block { width: 100%; border-radius: 12px 12px 4px 4px; display: flex; flex-direction: column; justify-content: flex-start;
