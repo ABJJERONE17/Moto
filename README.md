@@ -112,8 +112,13 @@ sector bars, current tyre and age, pit stops and an in-pit marker, plus the trac
 chequered), the lap counter, live weather and race-control messages. Between sessions it shows the final timing
 of the latest session for 7 days.
 
+- **Race tab** (`/f1/live`, `/motogp/live`): the circuit coloured by timing sector (S1/S2/S3) with the start/finish
+  line. While a session is live it shows a LIVE badge (top right), the cars on the map and the full timing tower
+  with tyre history, fastest lap and pit stops. Otherwise it shows the map and "Session Not Started Yet" with
+  the next session. MotoGP shows its circuit image and the same live/not-started status (no live timing exists).
 - F1 outlines live in `backend/app/static/tracks/{circuit}.json`, made by `python -m scripts.fetch_tracks`
-  (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits).
+  (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits); sector
+  boundaries come from one recorded lap's sector times.
 - Car positions come from `GET /api/f1/live`, which relays OpenF1. **OpenF1 only serves data during a session to
   paying accounts.** To get live dots, add these in Vercel (Project → Settings → Environment Variables), then redeploy:
 

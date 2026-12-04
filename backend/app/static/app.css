@@ -428,3 +428,43 @@ details.rc summary svg { width: 14px; height: 14px; }
 .rc-yellow, .rc-double-yellow { border-left-color: #F5C400; } .rc-red { border-left-color: #E10600; }
 .rc-green, .rc-clear { border-left-color: #3ccf6e; } .rc-chequered { border-left-color: #FFFFFF; }
 @media (max-width: 520px) { .hide-xs { display: none; } .timing-wx { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ---------------------------------------------------------------- Race tab */
+.race-page .page-head { align-items: flex-start; }
+.race-sub { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; }
+.race-live-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  background: #E10600; color: #FFFFFF; font: 800 15px/1 var(--font-display); letter-spacing: .12em;
+  box-shadow: 0 0 0 4px rgba(225, 6, 0, .18); margin-left: auto; }
+.race-live-badge[hidden] { display: none; }
+.race-live-badge .dot { width: 9px; height: 9px; border-radius: 50%; background: #FFFFFF; animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .25; } }
+.race-page.is-idle .race-map { grid-column: span 12; }
+.race-map .track-svg { max-width: 900px; max-height: 560px; }
+.race-page.is-idle .race-map .track-svg { max-width: 820px; }
+.track-line.sector { stroke-linecap: butt; }
+.track-line.s1 { stroke: #338ced; } .track-line.s2 { stroke: #e76624; } .track-line.s3 { stroke: #00a888; }
+.sector-legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--text-2); }
+.sector-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sector-legend i { width: 14px; height: 4px; border-radius: 2px; }
+.sector-legend .s1 { background: #338ced; } .sector-legend .s2 { background: #e76624; } .sector-legend .s3 { background: #00a888; }
+.sf-bg { fill: #FFFFFF; } .sf-fg { fill: #0B0B0F; mask: none; opacity: .0; }
+.sf-line { filter: drop-shadow(0 0 2px rgba(0, 0, 0, .9)); }
+.not-started { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 14px 0 4px; }
+.not-started[hidden] { display: none; }
+.not-started strong { font: 800 clamp(22px, 3.2vw, 34px)/1.05 var(--font-display); text-transform: uppercase; letter-spacing: .04em; }
+.race-extras { display: grid; gap: 10px; margin-top: 12px; }
+.fastest-lap { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--card-2);
+  border-left: 3px solid #b36bff; font-size: 13px; }
+.fastest-lap[hidden] { display: none; }
+.fastest-lap svg { width: 15px; height: 15px; color: #b36bff; }
+.fastest-lap b { font-family: var(--font-display); font-size: 15px; letter-spacing: .03em; }
+details.pit-list summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font: 700 12px/1 var(--font-display);
+  text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+details.pit-list summary svg { width: 14px; height: 14px; }
+details.pit-list ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px; max-height: 200px; overflow: auto; }
+details.pit-list li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--card-2); font-size: 12px; }
+.stint-hist { display: flex; gap: 2px; width: 96px; height: 8px; }
+.stint-hist i { display: block; min-width: 4px; border-radius: 2px; background: currentColor; }
+@media (max-width: 1100px) { .race-map.span-7 { grid-column: span 6; } .race-page .timing-card { grid-column: span 6; } }
+@media (max-width: 760px) { .race-map.span-7, .race-page .timing-card, .race-page.is-idle .race-map { grid-column: auto; } }

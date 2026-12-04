@@ -57,6 +57,52 @@ def outline_from_positions(openf1: HttpSource, meeting_key: int) -> dict | None:
     return None
 
 
+def add_sectors(openf1: HttpSource, meeting_key: int, out: dict) -> bool:
+    """Mark the finish line and the S1/S2 ends on the outline, from one clean recorded lap.
+
+    Positions at lap start, start + S1 and start + S1 + S2 are matched to the nearest outline point.
+    """
+    pts = out["points"]
+    sessions = [s for s in openf1.get("/sessions", meeting_key=meeting_key) if s.get("session_type") in ("Race", "Qualifying")]
+    for s in sessions:
+        laps = [lap for lap in openf1.get("/laps", session_key=s["session_key"], lap_number=8)
+                if lap.get("date_start") and lap.get("duration_sector_1") and lap.get("duration_sector_2")
+                and lap.get("lap_duration") and not lap.get("is_pit_out_lap")]
+        if not laps:
+            continue
+        lap = min(laps, key=lambda x: x["lap_duration"])
+        t0 = datetime.fromisoformat(lap["date_start"])
+        pos = [p for p in openf1.get("/location", session_key=s["session_key"], driver_number=lap["driver_number"],
+                                     **{"date>": (t0 - timedelta(seconds=2)).isoformat(),
+                                        "date<": (t0 + timedelta(seconds=lap["lap_duration"] + 2)).isoformat()})
+               if p["x"] or p["y"]]
+        if len(pos) < 50:
+            continue
+
+        def at(t: datetime) -> tuple[float, float]:
+            q = min(pos, key=lambda p: abs(datetime.fromisoformat(p["date"]) - t))
+            return q["x"], q["y"]
+
+        def nearest(xy) -> int:
+            return min(range(len(pts) - 1), key=lambda i: (pts[i][0] - xy[0]) ** 2 + (pts[i][1] - xy[1]) ** 2)
+
+        s1 = timedelta(seconds=lap["duration_sector_1"])
+        s2 = s1 + timedelta(seconds=lap["duration_sector_2"])
+        out["sectors"] = [nearest(at(t0)), nearest(at(t0 + s1)), nearest(at(t0 + s2))]
+        return True
+    return False
+
+
+def sectors_for(openf1: HttpSource, out: dict) -> bool:
+    """Try this circuit's meetings, newest first (a new season's round may not have run yet)."""
+    for year in range(date.today().year, date.today().year - 3, -1):
+        for m in sorted(openf1.get("/meetings", year=year, circuit_key=out["circuit_key"]),
+                        key=lambda m: m["date_start"], reverse=True):
+            if add_sectors(openf1, m["meeting_key"], out):
+                return True
+    return False
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--year", type=int, help="season (default: latest F1 season in the database)")
@@ -84,6 +130,13 @@ def main() -> None:
                 continue
             path = OUT / f"{c.slug}.json"
             if path.exists() and not args.force:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+                if "sectors" not in existing:  # outlines saved before sector support
+                    if sectors_for(openf1, existing):
+                        path.write_text(json.dumps(existing, separators=(",", ":")), encoding="utf-8")
+                        log.info("R%s %s: sectors %s", ev.round, ev.name, existing["sectors"])
+                        done += 1
+                        continue
                 skipped += 1
                 continue
             # Same weekend = meeting start within 4 days of the event's dates.
@@ -110,6 +163,7 @@ def main() -> None:
                 "corners": [{"n": t["number"], "x": round(t["trackPosition"]["x"]), "y": round(t["trackPosition"]["y"])}
                             for t in data.get("corners") or []],
             }
+            sectors_for(openf1, out)
             path.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
             log.info("R%s %s -> %s (%d points)", ev.round, ev.name, path.name, len(out["points"]))
             done += 1

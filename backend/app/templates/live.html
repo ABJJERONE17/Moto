@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set n = d.next %}{% set c = n.circuit if n else None %}
+{% block title %}Race{% if n %} · {{ n.event.name }}{% endif %}{% endblock %}
+{% block content %}
+<main class="page race-page is-idle" id="race-page">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">{{ S.name }}{% if S.categories|length > 1 and S.category != S.name %} · {{ S.category }}{% endif %}{% if n %} · Round {{ n.event.round }}{% endif %}</div>
+      <h1 class="page-title">{{ n.event.name if n else 'Race' }}</h1>
+      {% if c %}<p class="muted small race-sub"><span class="flag" data-cc="{{ c.country_code }}"></span>{{ c.name }} · {{ c.locality }}</p>{% endif %}
+    </div>
+    <div class="race-live-badge" id="live-badge" hidden role="status"><span class="dot"></span>LIVE</div>
+  </header>
+
+  <div class="bento bento-page">
+    <section class="card span-7 track-card race-map" id="track-card" data-mode="race" aria-labelledby="track-h">
+      <div class="card-head"><h2 id="track-h"><i data-lucide="route"></i>Track</h2>
+        {% if S.slug == 'f1' and c and c.track_url %}
+        <div class="sector-legend small" aria-label="Sectors"><span><i class="s1"></i>Sector 1</span><span><i class="s2"></i>Sector 2</span><span><i class="s3"></i>Sector 3</span></div>
+        {% endif %}</div>
+      <div class="track-stage">
+        {% if S.slug == 'f1' and c and c.track_url %}
+        <svg class="track-svg" role="img" aria-label="Map of {{ c.name }} by sector, with live car positions"></svg>
+        {% elif c and c.map_url %}
+        <img class="track-img" src="{{ c.map_url }}" alt="Map of {{ c.name }}" loading="lazy">
+        {% else %}<p class="muted">No circuit map available.</p>{% endif %}
+      </div>
+      <div class="not-started" id="not-started">
+        <strong>Session Not Started Yet</strong>
+        <span class="ns-next muted"></span>
+      </div>
+      <p class="track-status muted small"></p>
+    </section>
+
+    {% if S.slug == 'f1' %}
+    <section class="card span-5 timing-card" id="timing-card" aria-labelledby="timing-h" hidden>
+      {% include "_timing.html" %}
+      <div class="race-extras">
+        <div class="fastest-lap" hidden></div>
+        <details class="pit-list" open hidden><summary><i data-lucide="wrench"></i>Pit stops</summary><ol></ol></details>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</main>
+<script id="dashboard-data" type="application/json">{{ data_json|safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/track.js"></script>{% endblock %}

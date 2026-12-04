@@ -4,8 +4,10 @@
   const tcard = document.getElementById("timing-card");
   if (!card && !tcard) return;
   const D = JSON.parse(document.getElementById("dashboard-data").textContent);
-  if (D.series.slug !== "f1") return;                    // MotoGP: static circuit image only
+  const raceMode = !!(card && card.dataset.mode === "race");   // the Race tab (vs. the dashboard cards)
+  const pageEl = document.getElementById("race-page");
   const n = D.next || {};
+  const isF1 = D.series.slug === "f1";                   // MotoGP: no live feed, schedule-based status only
   const circuit = n.circuit || {};
   const svg = card && card.querySelector("svg.track-svg");
   const statusEl = card && card.querySelector(".track-status");
@@ -66,16 +68,35 @@
     svg.querySelectorAll(".car circle").forEach((c) => c.setAttribute("r", 7 * k));
     svg.querySelectorAll(".car text").forEach((t) => { t.setAttribute("font-size", 13 * k); t.setAttribute("x", 10 * k); t.setAttribute("y", 4.5 * k); });
     svg.querySelectorAll(".corner").forEach((t) => t.setAttribute("font-size", 9 * k));
-    svg.querySelectorAll(".track-line").forEach((p) => p.setAttribute("stroke-width", (p.classList.contains("under") ? 9 : 4) * k));
+    svg.querySelectorAll(".track-line").forEach((p) => p.setAttribute("stroke-width", (p.classList.contains("under") ? 9 : p.classList.contains("sector") ? 5 : 4) * k));
+    svg.querySelectorAll(".sf-line rect").forEach((r) => {
+      const w = 4 * k, h = 20 * k;
+      r.setAttribute("x", -w / 2); r.setAttribute("y", -h / 2); r.setAttribute("width", w); r.setAttribute("height", h);
+    });
   }
 
   function drawTrack() {
     project = buildProjection(track.points, track.rotation || 0);
     svg.setAttribute("viewBox", `0 0 ${project.w.toFixed(0)} ${project.h.toFixed(0)}`);
     svg.innerHTML = "";
-    const d = "M" + track.points.map((p) => project.fn(p).map((v) => v.toFixed(1)).join(",")).join("L") + "Z";
+    const P = track.points.map((p) => project.fn(p));
+    const d = "M" + P.map((v) => v[0].toFixed(1) + "," + v[1].toFixed(1)).join("L") + "Z";
     el("path", { d, class: "track-line under" }, svg);
-    el("path", { d, class: "track-line" }, svg);
+    if (raceMode && track.sectors) {
+      // Three sector paths (indices can wrap past the end of the closed outline).
+      const N = P.length - 1, [a, b, c] = track.sectors;
+      const seg = (i, j) => { const out = []; for (let k = i; ; k = (k + 1) % N) { out.push(P[k]); if (k === j) break; } return out; };
+      [[a, b], [b, c], [c, a]].forEach(([i, j], idx) => {
+        const pts = seg(i, j);
+        el("path", { d: "M" + pts.map((v) => v[0].toFixed(1) + "," + v[1].toFixed(1)).join("L"), class: `track-line sector s${idx + 1}` }, svg);
+      });
+      // Start/finish: a short chequered bar across the track.
+      const p0 = P[a], p1 = P[(a + 1) % N], ang = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI;
+      const g = el("g", { class: "sf-line", transform: `translate(${p0[0].toFixed(1)},${p0[1].toFixed(1)}) rotate(${ang.toFixed(1)})` }, svg);
+      el("rect", { class: "sf-bg" }, g); el("rect", { class: "sf-fg" }, g);
+    } else {
+      el("path", { d, class: "track-line" }, svg);
+    }
     const corners = el("g", { class: "corners" }, svg);
     for (const c of track.corners || []) {
       const [x, y] = project.fn([c.x, c.y]);
@@ -143,8 +164,9 @@
     }
 
     const race = t.type === "Race";
+    const hist = raceMode && race;
     $("thead").innerHTML = race
-      ? `<tr><th class="num">Pos</th><th>Driver</th><th class="num">${gapMode === "int" ? "Interval" : "Leader"}</th><th class="num">Last lap</th><th class="hide-xs">Sectors</th><th>Tyre</th><th class="num hide-xs">Pit</th></tr>`
+      ? `<tr><th class="num">Pos</th><th>Driver</th><th class="num">${gapMode === "int" ? "Interval" : "Leader"}</th><th class="num">Last lap</th><th class="hide-xs">Sectors</th><th>Tyre</th>${hist ? '<th class="hide-sm">Tyre history</th>' : ""}<th class="num hide-xs">Pit</th></tr>`
       : `<tr><th class="num">Pos</th><th>Driver</th><th class="num">Best</th><th class="num">Gap</th><th class="hide-xs">Sectors</th><th>Tyre</th><th class="num hide-xs">Laps</th></tr>`;
     $("tbody").innerHTML = t.rows.map((r, i) => {
       const moved = race && r.start && r.pos ? r.start - r.pos : 0;
@@ -158,7 +180,7 @@
         const g = lead ? `<span class="muted">Leader</span>` : gapTxt(gapMode === "int" ? r.int : r.gap);
         const lastCls = r.fastest && r.last === r.best ? "t-purple" : r.last_pb ? "t-green" : "";
         return `<tr title="${esc(r.name)} · ${esc(r.team)}">${pos}<td class="tt-who">${who}</td><td class="num">${g}</td>
-          <td class="num ${lastCls}">${lapTime(r.last)}</td><td class="hide-xs">${sectors}</td><td class="tt-tyre">${tyre}</td><td class="num hide-xs">${r.pits || ""}</td></tr>`;
+          <td class="num ${lastCls}">${lapTime(r.last)}</td><td class="hide-xs">${sectors}</td><td class="tt-tyre">${tyre}</td>${hist ? `<td class="hide-sm"><span class="stint-hist">${(r.stints || []).map((x) => `<i class="tyre-${esc(String(x.c || "").toLowerCase())}" style="flex-grow:${x.laps}" title="${esc(String(x.c || "").toLowerCase())} · ${x.laps} laps"></i>`).join("")}</span></td>` : ""}<td class="num hide-xs">${r.pits || ""}</td></tr>`;
       }
       return `<tr title="${esc(r.name)} · ${esc(r.team)}">${pos}<td class="tt-who">${who}</td><td class="num ${r.fastest ? "t-purple" : ""}">${lapTime(r.best)}</td>
         <td class="num">${lead ? "" : gapTxt(r.gap)}</td><td class="hide-xs">${sectors}</td><td class="tt-tyre">${tyre}</td><td class="num hide-xs">${r.lap || ""}</td></tr>`;
@@ -170,6 +192,17 @@
                       ["Humidity", w.humidity != null ? `${w.humidity.toFixed(0)}%` : "—"], ["Wind", w.wind != null ? `${w.wind.toFixed(1)} m/s` : "—"],
                       ["Rain", w.rain ? "Yes" : "No"]].map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("");
     }
+    const fl = $(".fastest-lap"), pl = $(".pit-list");
+    if (fl) {
+      fl.hidden = !t.fastest;
+      if (t.fastest) fl.innerHTML = `<i data-lucide="zap"></i><span>Fastest lap</span><b>${esc(t.fastest.code)}</b><b class="num t-purple">${lapTime(t.fastest.time)}</b><span class="muted">lap ${t.fastest.lap}</span>`;
+    }
+    if (pl) {
+      pl.hidden = !(t.pit_stops && t.pit_stops.length);
+      pl.querySelector("ol").innerHTML = (t.pit_stops || []).map((x) =>
+        `<li><b>${esc(x.code)}</b><span class="muted">Lap ${x.lap ?? "—"}</span><span class="num">${x.dur != null ? x.dur.toFixed(1) + " s" : "—"}</span></li>`).join("");
+    }
+    if (window.lucide) window.lucide.createIcons();
     $(".rc-list").innerHTML = t.messages.map((m) =>
       `<li class="${m.flag ? "rc-flag rc-" + esc(String(m.flag).toLowerCase().replace(/\s+/g, "-")) : ""}"><time class="num muted">${clock(m.date)}${m.lap ? ` · L${m.lap}` : ""}</time><span>${esc(m.text)}</span></li>`).join("");
   }
@@ -179,6 +212,21 @@
     tcard.querySelectorAll("[data-gap]").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", x === b); });
     renderTiming(last);
   }));
+
+  /* ------------------------------------------------------------ Race tab state */
+  function setRaceState(isLive, w) {
+    if (!pageEl) return;
+    pageEl.classList.toggle("is-idle", !isLive);
+    const badge = document.getElementById("live-badge"), ns = document.getElementById("not-started");
+    if (badge) badge.hidden = !isLive;
+    if (ns) {
+      ns.hidden = isLive;
+      const next = w && w.next;
+      ns.querySelector(".ns-next").innerHTML = next ? `Next: <b>${esc(next.name)}</b> · ${fmtTime(next.start_utc)}` : (w && w.done ? "This weekend's sessions are over." : "");
+    }
+    if (tcard) tcard.hidden = !isLive;
+    if (project) resize();
+  }
 
   /* ------------------------------------------------------------ polling */
   /* Is any session of this weekend running (with a little slack either side)? */
@@ -201,7 +249,14 @@
     let data = null;
     try { data = await (await fetch(url, { cache: "no-store" })).json(); } catch (e) { data = { state: "error" }; }
     last = data;
-    renderTiming(data);
+    if (raceMode) {
+      const isLive = data.state === "live" || data.state === "locked";
+      setRaceState(isLive, w);
+      if (data.state === "live") renderTiming(data);
+      else if (data.state === "locked") renderTiming(data);
+    } else {
+      renderTiming(data);
+    }
 
     if (w.live) {
       if (data.state === "live" && (replay || !track || !track.circuit_key || data.session.circuit_key === track.circuit_key)) {
@@ -218,11 +273,31 @@
       return;
     }
     clearCars();
-    if (w.next) setStatus(`Next: <b>${esc(w.next.name)}</b> · ${fmtTime(w.next.start_utc)}. Cars appear here live once it starts.`);
+    if (raceMode) setStatus("");
+    else if (w.next) setStatus(`Next: <b>${esc(w.next.name)}</b> · ${fmtTime(w.next.start_utc)}. Cars appear here live once it starts.`);
     else setStatus(w.done ? "Weekend complete." : "");
     // Sleep until the next session's window opens (re-check at least every 10 minutes).
     const wait = w.next ? Date.parse(w.next.start_utc) - 5 * 60e3 - Date.now() : 6e5;
     timer = setTimeout(poll, Math.min(Math.max(wait, 1000), 6e5));
+  }
+
+  function motogpRace() {
+    const sched = (n.schedule || []).filter((x) => x.status !== "CANCELLED");
+    const tick = () => {
+      const now = Date.now();
+      const live = sched.find((x) => now >= Date.parse(x.start_utc) && now <= Date.parse(x.end_utc || x.start_utc));
+      const next = sched.find((x) => Date.parse(x.start_utc) > now);
+      pageEl && pageEl.classList.toggle("is-idle", !live);
+      const badge = document.getElementById("live-badge"), ns = document.getElementById("not-started");
+      if (badge) badge.hidden = !live;
+      if (ns) {
+        ns.querySelector("strong").textContent = live ? `${live.name} is live` : "Session Not Started Yet";
+        ns.querySelector(".ns-next").innerHTML = live ? "MotoGP doesn't publish live timing. Results appear here after the session."
+          : next ? `Next: <b>${esc(next.name)}</b> · ${fmtTime(next.start_utc)}` : "";
+      }
+    };
+    tick();
+    setInterval(tick, 30000);
   }
 
   async function init() {
@@ -237,5 +312,6 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
     poll();
   }
-  init();
+  if (isF1) init();
+  else if (raceMode) motogpRace();
 })();

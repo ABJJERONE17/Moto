@@ -1,0 +1,12 @@
+{# Live timing tower body, shared by the dashboard and the Race page (filled by track.js). #}
+    <div class="card-head"><h2 id="timing-h"><i data-lucide="timer"></i>Live timing</h2>
+      <div class="tabs timing-mode" role="tablist" aria-label="Gap shown" hidden>
+        <button role="tab" class="tab is-active" data-gap="int" aria-selected="true">Interval</button>
+        <button role="tab" class="tab" data-gap="gap" aria-selected="false">Leader</button>
+      </div></div>
+    <div class="timing-meta"></div>
+    <div class="timing-flag" hidden></div>
+    <div class="timing-wrap"><table class="timing"><thead></thead><tbody></tbody></table></div>
+    <p class="timing-empty muted small">Live timing appears here during every F1 session: practice, qualifying, sprint and race.</p>
+    <dl class="timing-wx" hidden></dl>
+    <details class="rc" open hidden><summary><i data-lucide="radio"></i>Race control</summary><ol class="rc-list"></ol></details>

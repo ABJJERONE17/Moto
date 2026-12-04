@@ -34,14 +34,14 @@
   </a>
 
   <nav class="seg" aria-label="Series">
-    {% set same = page if page in ('home', 'calendar', 'standings', 'h2h') else 'calendar' %}
+    {% set same = page if page in ('home', 'live', 'calendar', 'standings', 'h2h') else 'calendar' %}
     {% for slug, label in [('f1', 'F1'), ('motogp', 'MotoGP')] %}
     <a href="/{{ slug }}{{ '' if same == 'home' else '/' ~ same }}" class="seg-btn {% if S.slug == slug %}is-active{% endif %}">{{ label }}</a>
     {% endfor %}
   </nav>
 
   <nav class="pagetabs" aria-label="Pages">
-    {% for key, label, icon, path in [('home', 'Home', 'layout-grid', ''), ('calendar', 'Calendar', 'calendar-days', '/calendar'),
+    {% for key, label, icon, path in [('home', 'Home', 'layout-grid', ''), ('live', 'Race', 'radio', '/live'), ('calendar', 'Calendar', 'calendar-days', '/calendar'),
                                      ('standings', 'Standings', 'list-ordered', '/standings'), ('h2h', 'Head-to-Head', 'swords', '/h2h')] %}
     <a href="{{ link('/' ~ S.slug ~ path) }}" class="pagetab {% if page == key or (key == 'calendar' and page == 'race') %}is-active{% endif %}"
        {% if page == key %}aria-current="page"{% endif %}><i data-lucide="{{ icon }}"></i><span>{{ label }}</span></a>

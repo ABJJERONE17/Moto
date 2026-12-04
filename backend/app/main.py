@@ -128,6 +128,16 @@ def dashboard_page(request: Request, series: str, cls: str | None = None, db: DB
                  d=data, data_json=_json(data))
 
 
+@app.get("/{series}/live")
+def race_live_page(request: Request, series: str, cls: str | None = None, db: DB = Depends(get_db)):
+    """Race tab: sector map + live timing while a session runs, "Session Not Started Yet" otherwise."""
+    data = queries.dashboard(db, series, cls)
+    if data is None:
+        raise HTTPException(404, f"Unknown series '{series}'")
+    return _page(request, db, series, cls, "live", "live.html", f"/{series}/live",
+                 "/api/f1/live" if series == "f1" else None, d=data, data_json=_json(data))
+
+
 @app.get("/{series}/calendar")
 def calendar_page(request: Request, series: str, cls: str | None = None, year: int | None = None,
                   db: DB = Depends(get_db)):

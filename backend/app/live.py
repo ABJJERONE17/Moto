@@ -225,15 +225,25 @@ def _timing(s: dict, drivers: list[dict], feeds: dict, now: float) -> dict:
             "tyre": (cur or {}).get("compound"),
             "tyre_age": None if not cur else (cur.get("tyre_age_at_start") or 0) + max(0, lap - (cur.get("lap_start") or 1)),
             "pits": len(pit_rows), "in_pit": in_pit,
+            "stints": [{"c": st.get("compound"),
+                        "laps": max(1, min(st.get("lap_end") or lap, max(lap, 1)) - (st.get("lap_start") or 1) + 1)}
+                       for st in sorted(stints.get(n, []), key=lambda st: st["stint_number"])
+                       if (st.get("lap_start") or 1) <= max(lap, 1)],
         })
     rows.sort(key=lambda r: (r["pos"] or 99, r["best"] or 9e9))
 
+    code = {r["n"]: r["code"] for r in rows}
+    pit_list = sorted((p for ps in pits.values() for p in ps), key=lambda p: p["date"], reverse=True)
+    fl = min(((lap_["lap_duration"], d, lap_["lap_number"]) for d, laps in done.items() for lap_ in laps), default=None)
     msgs = sorted(upto(feeds["race_control"]), key=lambda m: m["date"])
     shown = [m for m in msgs if m.get("flag") != "BLUE"]   # blue flags are constant noise
     weather = max(upto(feeds["weather"]), key=lambda w: w["date"], default=None)
     return {
         "type": s.get("session_type"), "lap": max(started.values(), default=0) if is_race else None,
         "status": _track_status(msgs), "rows": rows,
+        "fastest": None if not fl else {"code": code.get(fl[1]), "time": fl[0], "lap": fl[2]},
+        "pit_stops": [{"code": code.get(p["driver_number"]), "lap": p.get("lap_number"),
+                       "dur": p.get("pit_duration") or p.get("lane_duration"), "date": p["date"]} for p in pit_list[:20]],
         "messages": [{"date": m["date"], "lap": m.get("lap_number"), "flag": m.get("flag"),
                       "category": m.get("category"), "text": m.get("message")} for m in reversed(shown[-12:])],
         "weather": None if not weather else {
