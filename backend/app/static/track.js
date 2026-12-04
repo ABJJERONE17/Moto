@@ -213,6 +213,57 @@
     renderTiming(last);
   }));
 
+  /* ------------------------------------------------------------ gap strip (Race tab) */
+  /* Each driver as a dot on a 0..max seconds axis; labels stack into lanes so none overlap. */
+  function renderGaps(t) {
+    const block = document.getElementById("gap-block");
+    if (!block) return;
+    const rows = (t && t.rows || []).filter((r) => r.pos);
+    if (!rows.length) { block.hidden = true; return; }
+    block.hidden = false;
+    const race = t.type === "Race";
+    const num = (r) => typeof r.gap === "number" ? r.gap : null;
+    const lead = rows[0];
+    const timed = rows.filter((r) => r === lead || num(r) != null);
+    const lapped = rows.filter((r) => r !== lead && num(r) == null && r.gap);
+    const maxGap = Math.max(1, ...timed.map((r) => num(r) || 0));
+    const step = [0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120].find((s) => maxGap / s <= 6) || 120;
+    const top = Math.ceil(maxGap / step) * step;
+    const strip = block.querySelector(".gap-strip"), W = strip.clientWidth || 600;
+    const LAP_ZONE = lapped.length ? 56 : 0, PADL = 18, PADR = 34 + LAP_ZONE;
+    const xOf = (g) => PADL + (g / top) * (W - PADL - PADR);
+    block.querySelector(".gap-note").textContent = race ? "seconds behind P1" : "seconds off the fastest lap";
+    let ticks = "";
+    for (let v = 0; v <= top + 1e-9; v += step) ticks += `<span class="gap-tick" style="left:${xOf(v)}px">${v ? "+" + (+v.toFixed(1)) : "0"}</span>`;
+    if (LAP_ZONE) ticks += `<span class="gap-tick gap-lap" style="left:${W - LAP_ZONE / 2 - 10}px">Lapped</span>`;
+    block.querySelector(".gap-axis").innerHTML = ticks;
+    // Lane packing: lane i's last label end must be left of this label's start.
+    const ends = [];
+    const placed = [...timed.map((r) => ({ r, x: xOf(num(r) || 0) })),
+                    ...lapped.map((r, i) => ({ r, x: W - LAP_ZONE + 10 + (i % 3) * 14 }))].sort((a, b) => a.x - b.x);
+    const dots = block.querySelector(".gap-dots");
+    const LABEL = 40;
+    placed.forEach((p) => {
+      let lane = ends.findIndex((e) => e <= p.x - 4);
+      if (lane === -1) { lane = ends.length; ends.push(0); }
+      ends[lane] = p.x + LABEL;
+      p.lane = Math.min(lane, 5);
+    });
+    const lanes = Math.min(6, Math.max(1, ends.length));
+    strip.style.setProperty("--lanes", lanes);
+    const seen = new Set();
+    placed.forEach(({ r, x, lane }) => {
+      seen.add(String(r.n));
+      let d = dots.querySelector(`[data-n="${r.n}"]`);
+      if (!d) { d = document.createElement("div"); d.className = "gap-dot"; d.dataset.n = r.n; d.innerHTML = "<i></i><b></b>"; dots.appendChild(d); }
+      d.style.transform = `translate(${x.toFixed(1)}px, ${(lanes - 1 - lane) * 20 + 4}px)`;
+      d.querySelector("i").style.background = r.color;
+      d.querySelector("b").textContent = r.code;
+      d.title = `P${r.pos} ${r.name || r.code}: ${r === lead ? (race ? "leader" : "fastest") : (num(r) != null ? "+" + num(r).toFixed(3) + " s" : r.gap)}`;
+    });
+    dots.querySelectorAll(".gap-dot").forEach((d) => { if (!seen.has(d.dataset.n)) d.remove(); });
+  }
+
   /* ------------------------------------------------------------ Race tab state */
   function setRaceState(isLive, w) {
     if (!pageEl) return;
@@ -252,8 +303,8 @@
     if (raceMode) {
       const isLive = data.state === "live" || data.state === "locked";
       setRaceState(isLive, w);
-      if (data.state === "live") renderTiming(data);
-      else if (data.state === "locked") renderTiming(data);
+      if (data.state === "live") { renderTiming(data); renderGaps(data.timing); }
+      else { renderGaps(null); if (data.state === "locked") renderTiming(data); }
     } else {
       renderTiming(data);
     }

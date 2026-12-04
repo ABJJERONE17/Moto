@@ -30,6 +30,12 @@
         <span class="ns-next muted"></span>
       </div>
       <p class="track-status muted small"></p>
+      {% if S.slug == 'f1' %}
+      <div class="gap-block" id="gap-block" hidden>
+        <div class="gap-head"><span class="gap-title">Gap to leader</span><span class="muted small gap-note"></span></div>
+        <div class="gap-strip" aria-label="Each driver's time gap to the leader"><div class="gap-axis"></div><div class="gap-dots"></div></div>
+      </div>
+      {% endif %}
     </section>
 
     {% if S.slug == 'f1' %}

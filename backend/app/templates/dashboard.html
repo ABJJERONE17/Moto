@@ -58,30 +58,6 @@
     <!-- rendered by app.js -->
   </section>
 
-  <!-- ===================== TRACK MAP ===================== -->
-  {% if n and n.circuit and (n.circuit.track_url or n.circuit.map_url) %}{% set c = n.circuit %}
-  {% set f1_map = s.slug == 'f1' and c.track_url %}
-  <section class="card {{ 'span-7' if f1_map else 'span-12' }} track-card" id="track-card" aria-labelledby="track-h">
-    <div class="card-head"><h2 id="track-h"><i data-lucide="route"></i>Track · {{ c.name }}</h2>
-      <span class="muted small">{{ c.locality }}{% if c.turns %} · {{ c.turns }} turns{% endif %}</span></div>
-    <div class="track-stage">
-      {% if s.slug == 'f1' and c.track_url %}
-      <svg class="track-svg" role="img" aria-label="Map of {{ c.name }}{% if s.slug == 'f1' %} with live car positions{% endif %}"></svg>
-      {% else %}
-      <img class="track-img" src="{{ c.map_url }}" alt="Map of {{ c.name }}" loading="lazy" onerror="this.closest('.track-card').remove()">
-      {% endif %}
-    </div>
-    <p class="track-status muted small">{% if s.slug != 'f1' %}MotoGP doesn't publish live rider positions or timing, so this shows the circuit layout. Results appear after each session.{% endif %}</p>
-  </section>
-  {% endif %}
-
-  <!-- ===================== LIVE TIMING (F1) ===================== -->
-  {% if s.slug == 'f1' and n %}
-  <section class="card {{ 'span-5' if (n.circuit and n.circuit.track_url) else 'span-12' }} timing-card" id="timing-card" aria-labelledby="timing-h">
-    {% include "_timing.html" %}
-  </section>
-  {% endif %}
-
   <!-- ===================== LEADER PODIUM ===================== -->
   <section class="card span-4" aria-labelledby="podium-h">
     <div class="card-head">
@@ -259,4 +235,4 @@
 
 <script id="dashboard-data" type="application/json">{{ data_json|safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="/static/app.js"></script><script src="/static/track.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/app.js"></script>{% endblock %}

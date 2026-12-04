@@ -103,7 +103,7 @@ How it fits together:
 
 ### Track map, live car positions and live timing
 
-The dashboard's **Track** card draws the next circuit in white. For F1 it also shows every car as a dot in its
+The **Race** tab draws the next circuit. For F1 it also shows every car as a dot in its
 team colour, labelled with the first three letters of the surname, updating every 3 seconds during a session.
 
 Beside it, the F1 **Live timing** card (every session: practice, qualifying, sprint, race) shows the running order
@@ -114,7 +114,8 @@ of the latest session for 7 days.
 
 - **Race tab** (`/f1/live`, `/motogp/live`): the circuit coloured by timing sector (S1/S2/S3) with the start/finish
   line. While a session is live it shows a LIVE badge (top right), the cars on the map and the full timing tower
-  with tyre history, fastest lap and pit stops. Otherwise it shows the map and "Session Not Started Yet" with
+  with tyre history, fastest lap and pit stops. Under the map, a **gap to leader** strip places every driver's dot
+  and code by seconds behind P1 (lapped cars grouped at the end). Otherwise it shows the map and "Session Not Started Yet" with
   the next session. MotoGP shows its circuit image and the same live/not-started status (no live timing exists).
 - F1 outlines live in `backend/app/static/tracks/{circuit}.json`, made by `python -m scripts.fetch_tracks`
   (MultiViewer's public circuit data, or a traced lap of OpenF1 positions for new circuits); sector

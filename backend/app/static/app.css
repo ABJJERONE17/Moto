@@ -468,3 +468,19 @@ details.pit-list li { display: flex; justify-content: space-between; gap: 8px; p
 .stint-hist i { display: block; min-width: 4px; border-radius: 2px; background: currentColor; }
 @media (max-width: 1100px) { .race-map.span-7 { grid-column: span 6; } .race-page .timing-card { grid-column: span 6; } }
 @media (max-width: 760px) { .race-map.span-7, .race-page .timing-card, .race-page.is-idle .race-map { grid-column: auto; } }
+
+/* gap strip under the Race-tab map */
+.gap-block { margin-top: 14px; border-top: 1px solid rgba(255, 255, 255, .06); padding-top: 12px; }
+.gap-block[hidden] { display: none; }
+.gap-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.gap-title { font: 700 12px/1 var(--font-display); text-transform: uppercase; letter-spacing: .08em; color: var(--text-2); }
+.gap-strip { position: relative; height: calc(var(--lanes, 1) * 20px + 34px); }
+.gap-axis { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; border-top: 1px solid rgba(255, 255, 255, .18); }
+.gap-tick { position: absolute; top: 4px; transform: translateX(-50%); font-size: 10px; color: var(--text-3); white-space: nowrap; }
+.gap-tick::before { content: ""; position: absolute; left: 50%; top: -8px; width: 1px; height: 5px; background: rgba(255, 255, 255, .25); }
+.gap-lap { color: var(--text-2); }
+.gap-dots { position: absolute; left: 0; right: 0; top: 0; }
+.gap-dot { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 4px; transition: transform 2.9s linear; white-space: nowrap; }
+.gap-dot i { width: 11px; height: 11px; border-radius: 50%; margin-left: -5.5px; box-shadow: 0 0 0 1.5px #0B0B0F; flex: none; }
+.gap-dot b { font: 700 11px/1 var(--font-display); letter-spacing: .03em; color: #FFFFFF; }
+@media (prefers-reduced-motion: reduce) { .gap-dot { transition: none; } }
